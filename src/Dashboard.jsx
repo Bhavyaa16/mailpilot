@@ -1,22 +1,18 @@
 import { useEffect, useState } from "react";
-import {
-    PieChart,
-    Pie,
-    Tooltip,
-    Legend,
-    Cell
-} from "recharts";
+import CategoryCharts from "./Components/CategoryCharts";
+import EmailTable from "./Components/EmailTable";
 import api, { API_URL, deleteAccount, logout } from "./services/api";
 
+// In this order, neighbours stay distinct for colour-blind readers too.
 const CATEGORY_COLORS = {
-    updates: "#F59E0B",
-    promotions: "#3B82F6",
-    verify_code: "#06B6D4",
-    forum: "#8B5CF6",
-    social_media: "#10B981",
-    spam: "#EF4444",
-    personal: "#EC4899",
-    job: "#84CC16"
+    promotions: "#338ced",
+    job: "#e76624",
+    social_media: "#00a888",
+    updates: "#d28e05",
+    personal: "#e24d8b",
+    verify_code: "#0aac23",
+    forum: "#9887ef",
+    spam: "#eb6263"
 };
 
 function Dashboard() {
@@ -25,16 +21,9 @@ function Dashboard() {
     const [emailCount, setEmailCount] = useState(10);
     const [stats, setStats] = useState(null);
     const [scan, setScan] = useState({ status: "idle" });
-    const [category, setCategory] = useState("");
-    const [page, setPage] = useState(1);
-    const [list, setList] = useState({ emails: [], total: 0, pages: 0 });
     const [loaded, setLoaded] = useState(false);
-    const [fixing, setFixing] = useState(null); // id of the email being corrected
-    const [fixError, setFixError] = useState("");
 
     const scanning = scan.status === "running";
-    const data = Object.entries(stats?.categories ?? {})
-        .map(([name, value]) => ({ name, value }));
 
     useEffect(() => {
         Promise.all([api.get("/current-user"), api.get("/stats"), api.get("/emails/scan")])
@@ -47,15 +36,6 @@ function Dashboard() {
             .catch(console.error)
             .finally(() => setLoaded(true));
     }, []);
-
-    // Reload the list when the filter, page or number of finished emails changes.
-    useEffect(() => {
-        let current = true; // ignore a slow reply once the choice has changed
-        api.get("/emails", { params: { category, page } })
-            .then(({ data }) => { if (current) setList(data); })
-            .catch(console.error);
-        return () => { current = false; };
-    }, [category, page, scan.done, scan.status]);
 
     // While a scan runs, ask for its progress every second.
     useEffect(() => {
@@ -83,26 +63,7 @@ function Dashboard() {
         }
     };
 
-    const correct = async (id, name) => {
-        setFixError("");
-        try {
-            const { data } = await api.patch(`/emails/${id}/category`, { category: name });
-            setList((old) => ({
-                ...old,
-                emails: old.emails.map((e) => (e._id === id ? { ...e, ...data } : e))
-            }));
-            setFixing(null);
-            setStats((await api.get("/stats")).data);
-        } catch (error) {
-            setFixError(error.response?.data?.message || "Could not save the correction.");
-        }
-    };
-
-    const chooseCategory = (name) => {
-        setFixing(null);
-        setCategory(name);
-        setPage(1);
-    };
+    const reloadStats = () => api.get("/stats").then(({ data }) => setStats(data)).catch(console.error);
 
     return (
         <div className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
@@ -164,87 +125,19 @@ function Dashboard() {
                     {stats && (
                         <div className="space-y-3">
                             <h3 className="text-lg font-medium text-slate-200">Emails Analysed: {stats.emailsAnalysed}</h3>
-                            <h3 className="text-lg font-medium text-slate-200">Last Scan: {new Date(stats.updatedAt).toLocaleString()}</h3>
+                            <h3 className="text-lg font-medium text-slate-200">Last Scan: {new Date(stats.updatedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</h3>
                         </div>
                     )}
 
-                    {stats?.categories && (
-                        <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {Object.entries(stats.categories).map(([name, value]) => (
-                                <div key={name} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                                    <p className="text-sm text-slate-400">{name}</p>
-                                    <p className="text-xl font-semibold text-white">{value}</p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-
-                    {stats && (
-                        <div className="mt-6 flex justify-center">
-                            <PieChart width={500} height={400}>
-                                <Pie
-    data={data}
-    cx="50%"
-    cy="50%"
-    outerRadius={120}
-    dataKey="value"
-    label
->
-    {data.map((entry, index) => (
-        <Cell
-            key={`cell-${index}`}
-            fill={CATEGORY_COLORS[entry.name]}
-        />
-    ))}
-</Pie>
-                                <Tooltip />
-                                <Legend />
-                            </PieChart>
-                        </div>
-                    )}
+                    {stats?.categories && <CategoryCharts colors={CATEGORY_COLORS} counts={stats.categories} />}
                 </section>
 
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="text-xl font-semibold">Classified Emails ({list.total})</h2>
-                        <select aria-label="Category" value={category} onChange={(e) => chooseCategory(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm">
-                            <option value="">All categories</option>
-                            {Object.keys(CATEGORY_COLORS).map((name) => <option key={name}>{name}</option>)}
-                        </select>
-                    </div>
-                    <div className="space-y-3">
-                        {list.emails.map((email) => (
-                            <div key={email._id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                                <h4 className="font-semibold text-white">{email.subject}</h4>
-                                <p className="mt-2 text-sm text-slate-400">{email.snippet}</p>
-                                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-                                    <p className="font-medium text-emerald-400">
-                                        Category: {email.category}{email.correctedAt && " (corrected by you)"}
-                                    </p>
-                                    {fixing === email._id ? (
-                                        <>
-                                            <select autoFocus aria-label="Correct category" value="" onChange={(e) => correct(email._id, e.target.value)} className="rounded border border-slate-700 bg-slate-800 px-2 py-1">
-                                                <option value="" disabled>Choose the right one</option>
-                                                {Object.keys(CATEGORY_COLORS).filter((name) => name !== email.category).map((name) => <option key={name}>{name}</option>)}
-                                            </select>
-                                            <button onClick={() => setFixing(null)} className="text-slate-400 hover:underline">Cancel</button>
-                                            {fixError && <span role="alert" className="text-rose-400">{fixError}</span>}
-                                        </>
-                                    ) : (
-                                        <button onClick={() => { setFixError(""); setFixing(email._id); }} className="text-slate-400 hover:underline">Wrong category?</button>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                    {list.pages > 1 && (
-                        <div className="mt-5 flex items-center justify-center gap-4 text-sm">
-                            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg bg-slate-800 px-4 py-2 disabled:opacity-50">Previous</button>
-                            <span>Page {page} of {list.pages}</span>
-                            <button disabled={page >= list.pages} onClick={() => setPage(page + 1)} className="rounded-lg bg-slate-800 px-4 py-2 disabled:opacity-50">Next</button>
-                        </div>
-                    )}
-                </section>
+                <EmailTable
+                    colors={CATEGORY_COLORS}
+                    counts={stats?.categories}
+                    reloadKey={`${scan.status}-${scan.done}`}
+                    onCorrected={reloadStats}
+                />
             </div>
         </div>
     );

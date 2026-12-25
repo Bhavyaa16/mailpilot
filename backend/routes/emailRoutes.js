@@ -8,7 +8,7 @@ const refreshStats = require("../services/statsService");
 
 const router = express.Router();
 const MAX_SCAN = 1000;
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 const publicScan = ({ status, total, done, fetched, seconds, code, message }) =>
     ({ status, total, done, fetched, seconds, code, message });
@@ -33,8 +33,9 @@ router.get("/emails/scan", requireAuth, (req, res) => {
 router.get("/emails", requireAuth, async (req, res) => {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const filter = { userId: req.user._id };
-    if (typeof req.query.category === "string" && req.query.category) {
-        filter.category = req.query.category;
+    // One or more categories, separated by commas. Left out means all of them.
+    if (typeof req.query.category === "string") {
+        filter.category = { $in: req.query.category.split(",") };
     }
     const [emails, total] = await Promise.all([
         Email.find(filter).sort({ receivedAt: -1 })

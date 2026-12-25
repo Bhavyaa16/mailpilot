@@ -67,9 +67,9 @@ const payload = {
 
     return (
 
-        <div className="bg-white rounded-xl shadow p-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
 
-            <h2 className="text-2xl font-bold mb-6">
+            <h2 className="mb-6 text-2xl font-semibold text-white">
 
                 Campaign Review
 
@@ -87,7 +87,7 @@ const payload = {
 
                 disabled={loading}
 
-                className="mt-6 bg-green-600 text-white px-6 py-3 rounded-lg"
+                className="mt-6 rounded-lg bg-emerald-600 px-6 py-3 text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
 
             >
 

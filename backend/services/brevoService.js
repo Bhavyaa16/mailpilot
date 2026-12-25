@@ -6,6 +6,8 @@ const brevo = new BrevoClient({
 
 const sendEmail = async ({ to, name, subject, html }) => {
 
+    if (!process.env.BREVO_SENDER_EMAIL) throw new Error("Add BREVO_SENDER_EMAIL to backend/.env");
+
     try {
 
         const response =
@@ -13,7 +15,7 @@ const sendEmail = async ({ to, name, subject, html }) => {
 
                 sender: {
                     name: "Gmail Classifier",
-                    email: "someone@example.com"
+                    email: process.env.BREVO_SENDER_EMAIL
                 },
 
                 to: [

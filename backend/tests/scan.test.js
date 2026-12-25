@@ -80,6 +80,20 @@ test("corrections need a real category and the email's owner", async () => {
     expect((await Email.findOne()).category).toBe("updates");
 });
 
+test("emails come ten to a page and can be filtered by several categories", async () => {
+    const user = await login();
+    await scan(user, 25);
+    await Email.updateMany({ gmailId: { $in: ["m0", "m1"] } }, { category: "job" });
+    await Email.updateOne({ gmailId: "m2" }, { category: "spam" });
+    const get = async (query) => (await user.agent.get(`/emails${query}`).expect(200)).body;
+    const last = await get("?page=3");
+    expect(last).toMatchObject({ total: 25, pages: 3 });
+    expect(last.emails).toHaveLength(5);
+    expect((await get("?category=job")).total).toBe(2);
+    expect((await get("?category=job,spam")).total).toBe(3);
+    expect((await get("?category=")).total).toBe(0);
+});
+
 test("saved emails are private to their owner", async () => {
     const one = await login("one@example.com");
     await scan(one, 10);
