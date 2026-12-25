@@ -7,6 +7,16 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback"); // ngrok forwards from this machine
 
+// A tunnel such as ngrok makes this server public, but only tracking links need
+// to be reachable that way. Login and saved emails stay on this machine.
+const hostOf = (url) => (url ? new URL(url).hostname : "");
+const tunnelHost = hostOf(env.publicUrl);
+app.use((req, res, next) => {
+    const viaTunnel = tunnelHost && tunnelHost !== hostOf(env.backendUrl) && req.hostname === tunnelHost;
+    if (viaTunnel && !/^\/(t\/|brevo-webhook)/.test(req.path)) return res.sendStatus(404);
+    next();
+});
+
 app.use(cors({ origin: env.frontendUrl, credentials: true }));
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());

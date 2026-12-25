@@ -110,6 +110,15 @@ test("opens and clicks are counted, and only our own links redirect", async () =
     await request(app).get(link).expect(302);
 });
 
+test("the public address only serves tracking, never login or emails", async () => {
+    const visit = (path, host) => request(app).get(path).set("Host", host);
+    await visit("/t/o/none.gif", "track.example").expect(200);
+    await visit("/current-user", "track.example").expect(404);
+    await visit("/T/../emails", "track.example").expect(404);
+    await request(app).post("/login").set("Host", "track.example").send({}).expect(404);
+    await visit("/current-user", "localhost:5000").expect(401);
+});
+
 test("a refused address is skipped, and the rest are sent", async () => {
     const agent = await login("b@example.com");
     const id = await create(agent);

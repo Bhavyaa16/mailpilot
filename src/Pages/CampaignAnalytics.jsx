@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../services/api";
+import EmailFrame from "../Components/EmailFrame";
 import AnalyticsChart from "../Components/Campaign/AnalyticsChart";
 
 function CampaignAnalytics() {
@@ -160,12 +161,9 @@ function CampaignAnalytics() {
 
             </h3>
 
-            <iframe
-                title="Email preview"
-                sandbox=""
-                srcDoc={analytics.htmlContent}
-                className="mt-6 h-96 w-full rounded-lg bg-white"
-            />
+            <div className="mt-6">
+                <EmailFrame html={analytics.htmlContent} images className="h-96" />
+            </div>
 
         </div>
 

@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import EmailFrame from "./EmailFrame";
 
-// The email runs in a sandbox: no scripts or forms, and no remote images until the
-// user asks, because senders use images to see who opened an email.
-const page = (html, images) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${images ? " https:" : ""}">
-<meta name="referrer" content="no-referrer"><base target="_blank">${html}`;
-
+// Remote images wait until the user asks, because senders use them to see who
+// opened an email.
 function EmailBody({ id, snippet }) {
     const [body, setBody] = useState(null);
     const [error, setError] = useState("");
@@ -24,13 +22,7 @@ function EmailBody({ id, snippet }) {
     if (body?.html) {
         return (
             <>
-                <iframe
-                    key={String(images)}
-                    title="Email content"
-                    sandbox="allow-popups allow-popups-to-escape-sandbox"
-                    srcDoc={page(body.html, images)}
-                    className="h-[70vh] w-full rounded-lg bg-white"
-                />
+                <EmailFrame html={body.html} images={images} className="h-[70vh]" />
                 {!images && /<img/i.test(body.html) && (
                     <button onClick={() => setImages(true)} className="block text-blue-400 hover:underline">Show images</button>
                 )}
