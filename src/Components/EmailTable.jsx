@@ -6,7 +6,7 @@ import EmailBody from "./EmailBody";
 const PAGE_SIZE = 10;
 const label = (name) => name.replace("_", " ");
 
-function EmailTable({ colors, counts, reloadKey, onCorrected }) {
+function EmailTable({ colors, reloadKey, onCorrected }) {
     const names = Object.keys(colors);
     const [picked, setPicked] = useState(names);
     const [page, setPage] = useState(1);
@@ -86,7 +86,7 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                             <th className="w-16 px-4 py-3 font-medium">No.</th>
                             <th className="w-44 px-4 py-3 font-medium">Date and time</th>
                             <th className="w-48 px-4 py-3 font-medium">
-                                <CategoryFilter colors={colors} counts={counts} picked={picked} onPick={pick} />
+                                <CategoryFilter colors={colors} picked={picked} onPick={pick} />
                             </th>
                             <th className="px-4 py-3 font-medium">Subject</th>
                             <th className="w-24 px-4 py-3"><span className="sr-only">Read</span></th>

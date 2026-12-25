@@ -134,7 +134,6 @@ function Dashboard() {
 
                 <EmailTable
                     colors={CATEGORY_COLORS}
-                    counts={stats?.categories}
                     reloadKey={`${scan.status}-${scan.done}`}
                     onCorrected={reloadStats}
                 />
