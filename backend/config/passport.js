@@ -5,7 +5,7 @@ const { encrypt } = require("../lib/crypto");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 
-async function upsertGoogleUser({ accessToken, refreshToken, profile }) {
+async function upsertGoogleUser({ accessToken, refreshToken, profile, scope }) {
     const email = profile.emails[0].value.toLowerCase();
     let user = await User.findOne({ email });
 
@@ -22,6 +22,9 @@ async function upsertGoogleUser({ accessToken, refreshToken, profile }) {
     user.accessToken = encrypt(accessToken);
     // Google does not send a refresh token every time; keep the one we have.
     if (refreshToken) user.refreshToken = encrypt(refreshToken);
+    if (typeof scope === "string") {
+        user.canSend = scope.split(" ").includes("https://www.googleapis.com/auth/gmail.send");
+    }
     return user.save();
 }
 
@@ -31,9 +34,9 @@ passport.use(new GoogleStrategy(
         clientSecret: env.googleClientSecret,
         callbackURL: `${env.backendUrl}/auth/google/callback`
     },
-    async (accessToken, refreshToken, profile, done) => {
+    async (accessToken, refreshToken, params, profile, done) => {
         try {
-            done(null, await upsertGoogleUser({ accessToken, refreshToken, profile }));
+            done(null, await upsertGoogleUser({ accessToken, refreshToken, profile, scope: params.scope }));
         } catch (error) {
             done(error);
         }

@@ -9,6 +9,9 @@ Object.assign(process.env, {
     BREVO_WEBHOOK_TOKEN: "hook-secret",
     FRONTEND_URL: "http://localhost:5173",
     BACKEND_URL: "http://localhost:5000",
+    PUBLIC_URL: "https://track.example",
+    DAILY_SEND_LIMIT: "3",
+    SEND_DELAY_MS: "0",
     ML_URL: "http://127.0.0.1:1",
     NODE_ENV: "test"
 });

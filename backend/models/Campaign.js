@@ -27,8 +27,20 @@ const campaignSchema = new mongoose.Schema({
 
     status: {
         type: String,
-        enum: ["Draft", "Scheduled", "Sending", "Completed", "Sent"],
+        enum: ["Draft", "Scheduled", "Sending", "Paused", "Completed", "Sent"],
         default: "Draft"
+    },
+
+    // Why a paused campaign stopped.
+    note: {
+        type: String,
+        default: ""
+    },
+
+    // False when sent without a public address: opens and clicks are unknown.
+    tracked: {
+        type: Boolean,
+        default: true
     },
 
     totalRecipients: {

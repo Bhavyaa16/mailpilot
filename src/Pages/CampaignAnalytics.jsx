@@ -97,7 +97,7 @@ function CampaignAnalytics() {
 
                     <h3>
 
-                        {new Date(analytics.createdAt).toLocaleString()}
+                        {new Date(analytics.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}
 
                     </h3>
 
@@ -121,34 +121,22 @@ function CampaignAnalytics() {
 
         {/* Cards */}
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-5">
-
-    <div className="bg-slate-900 rounded-xl p-5 text-center">
-        <p className="text-slate-400">Recipients</p>
-        <h2 className="text-3xl font-bold">{analytics.totalRecipients}</h2>
-    </div>
-
-    <div className="bg-slate-900 rounded-xl p-5 text-center">
-        <p className="text-slate-400">Delivered</p>
-        <h2 className="text-3xl font-bold">{analytics.delivered}</h2>
-    </div>
-
-    <div className="bg-slate-900 rounded-xl p-5 text-center">
-        <p className="text-slate-400">Opened</p>
-        <h2 className="text-3xl font-bold">{analytics.opened}</h2>
-    </div>
-
-    <div className="bg-slate-900 rounded-xl p-5 text-center">
-        <p className="text-slate-400">Clicked</p>
-        <h2 className="text-3xl font-bold">{analytics.clicked}</h2>
-    </div>
-
-    <div className="bg-slate-900 rounded-xl p-5 text-center">
-        <p className="text-slate-400">Bounced</p>
-        <h2 className="text-3xl font-bold">{analytics.bounced}</h2>
-    </div>
-
-</div>
+        <div className="grid grid-cols-2 gap-5 md:grid-cols-5">
+            {[["Recipients", analytics.totalRecipients], ["Sent", analytics.sent],
+                ["Opened", analytics.tracked ? analytics.opened : "–"],
+                ["Clicked", analytics.tracked ? analytics.clicked : "–"],
+                ["Failed", analytics.failed]].map(([name, value]) => (
+                <div key={name} className="rounded-xl bg-slate-900 p-5 text-center">
+                    <p className="text-slate-400">{name}</p>
+                    <h2 className="text-3xl font-bold">{value}</h2>
+                </div>
+            ))}
+        </div>
+        <p className="mt-3 text-sm text-slate-400">
+            {analytics.tracked
+                ? "Opens are an estimate: some email apps hide them, and others count them automatically."
+                : "Opens and clicks were not counted, because MailPilot had no public address when this was sent."}
+        </p>
 
         {/* Chart */}
 

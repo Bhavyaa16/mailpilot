@@ -7,7 +7,7 @@ function validateEmails(recipients) {
     const seenEmails = new Set();
 
     const emailRegex =
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        /^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+\.[^\s@<>,;:"()[\]\\]+$/;
 
     recipients.forEach((recipient) => {
 

@@ -14,6 +14,11 @@ module.exports = {
     isProduction: process.env.NODE_ENV === "production",
     // Google allows 6,000 quota units per user per minute; stay slightly under.
     gmailUnitsPerMinute: Number(process.env.GMAIL_UNITS_PER_MINUTE) || 5700,
+    // Where the outside world can reach this server. Needed for open and click tracking.
+    publicUrl: (process.env.PUBLIC_URL || "").replace(/\/+$/, ""),
+    // Gmail blocks accounts that send more than 500 emails a day.
+    dailySendLimit: Number(process.env.DAILY_SEND_LIMIT) || 400,
+    sendDelayMs: Number(process.env.SEND_DELAY_MS ?? 1000),
     jwtSecret: required("JWT_SECRET"),
     encryptionKey: required("TOKEN_ENCRYPTION_KEY"),
     brevoWebhookToken: required("BREVO_WEBHOOK_TOKEN"),

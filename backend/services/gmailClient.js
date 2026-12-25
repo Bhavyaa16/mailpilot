@@ -8,6 +8,7 @@ const { RateLimiter, sleep } = require("./rateLimiter");
 const LIST_COST = 5;
 const GET_COST = 20; // metadata format
 const GET_FULL_COST = 60;
+const SEND_COST = 100;
 
 const limiters = new Map();
 function limiterFor(userId) {
@@ -44,7 +45,7 @@ function isRateLimit(error) {
     return status === 429 || (status === 403 && /rateLimitExceeded/i.test(reason));
 }
 
-async function call(user, cost, fn) {
+async function call(user, cost, fn, { retryServerErrors = true } = {}) {
     for (let attempt = 0; ; attempt++) {
         await limiterFor(user._id).take(cost);
         try {
@@ -54,7 +55,7 @@ async function call(user, cost, fn) {
             if (status === 401 || error.response?.data?.error === "invalid_grant") {
                 throw new ReconnectGoogleError();
             }
-            const retryable = isRateLimit(error) || status >= 500;
+            const retryable = isRateLimit(error) || (retryServerErrors && status >= 500);
             if (!retryable || attempt >= 5) throw error;
             await sleep(Math.min(2 ** attempt * 1000 + Math.random() * 1000, 32_000));
         }
@@ -120,4 +121,22 @@ async function getBody(gmail, user, id) {
     return found;
 }
 
-module.exports = { gmailFor, listMessageIds, getMessage, getBody, ReconnectGoogleError };
+const withCode = (error, code) => Object.assign(new Error(error.message), { code });
+
+// Sends one ready-made email from the user's own address and returns its id.
+async function sendMessage(gmail, user, raw) {
+    try {
+        // After a server error Gmail may have sent it, so trying again risks a duplicate.
+        const { data } = await call(user, SEND_COST, () =>
+            gmail.users.messages.send({ userId: "me", requestBody: { raw } }), { retryServerErrors: false });
+        return data.id;
+    } catch (error) {
+        const status = error.status ?? error.response?.status;
+        if (isRateLimit(error)) throw withCode(error, "GMAIL_LIMIT");
+        if (status === 403) throw withCode(error, "GOOGLE_SEND_PERMISSION");
+        if (status === 400) throw withCode(error, "GMAIL_REFUSED");
+        throw error;
+    }
+}
+
+module.exports = { gmailFor, listMessageIds, getMessage, getBody, sendMessage, ReconnectGoogleError };

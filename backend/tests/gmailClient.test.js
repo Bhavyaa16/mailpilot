@@ -1,4 +1,4 @@
-const { listMessageIds, getMessage, getBody, gmailFor } = require("../services/gmailClient");
+const { listMessageIds, getMessage, getBody, sendMessage, gmailFor } = require("../services/gmailClient");
 
 const user = { _id: "u1" };
 const fake = (messages) => ({ users: { messages } });
@@ -47,4 +47,24 @@ test("the full email is found inside nested parts, without attachments", async (
     ] } } });
     expect(await getBody(fake({ get }), user, "1")).toEqual({ text: "Price ₹500", html: "<b>₹500</b>" });
     expect(await getBody(fake({ get: async () => ({ data: {} }) }), user, "1")).toEqual({ text: "", html: "" });
+});
+
+test("sending never retries a server error, and explains why it failed", async () => {
+    const failing = (status, reason) => jest.fn(async () => {
+        throw { message: "x", status, response: { data: { error: { errors: [{ reason }] } } } };
+    });
+    for (const [status, reason, code] of [
+        [503, "backendError", undefined],
+        [403, "insufficientPermissions", "GOOGLE_SEND_PERMISSION"],
+        [400, "invalidArgument", "GMAIL_REFUSED"],
+        [401, "authError", "GOOGLE_RECONNECT"]
+    ]) {
+        const send = failing(status, reason);
+        const error = await sendMessage(fake({ send }), user, "raw").catch((e) => e);
+        expect(error.code).toBe(code);
+        expect(send).toHaveBeenCalledTimes(1);
+    }
+    const send = jest.fn(async () => ({ data: { id: "m1" } }));
+    expect(await sendMessage(fake({ send }), user, "raw")).toBe("m1");
+    expect(send).toHaveBeenCalledWith({ userId: "me", requestBody: { raw: "raw" } });
 });

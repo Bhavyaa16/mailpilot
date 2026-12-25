@@ -12,6 +12,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 
 app.use(require("./routes/webhookRoutes"));
+app.use(require("./routes/trackingRoutes"));
 
 // Login cookies are sent automatically, so refuse changes requested by other sites.
 app.use((req, res, next) => {

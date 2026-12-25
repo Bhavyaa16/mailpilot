@@ -4,14 +4,7 @@ const Recipient = require("../models/Recipient");
 const parseCSV = require("../utils/parseCSV");
 const parseExcel = require("../utils/parseExcel");
 const validateEmails = require("../utils/validateEmails");
-const { sendEmail } = require("../services/brevoService");
-
-const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-const personalise = (html, recipient) => html.replace(
-    /{{\s*(name|email)\s*}}/g,
-    (_, field) => escapeHtml(recipient[field])
-);
+const { startSending } = require("../services/campaignSender");
 
 // Every lookup includes the owner, so one user can never reach another's data.
 const ownCampaign = (req, id) => Campaign.findOne({ _id: id, userId: req.user._id });
@@ -71,68 +64,49 @@ const uploadRecipients = async (req, res) => {
 };
 
 const sendCampaign = async (req, res) => {
-    // Claiming it in one step stops a double click sending everything twice.
-    const campaign = await Campaign.findOneAndUpdate(
-        { _id: req.params.campaignId, userId: req.user._id, status: "Draft" },
-        { status: "Sending" }
-    );
-    if (!campaign) {
-        const exists = await ownCampaign(req, req.params.campaignId);
-        return exists
-            ? res.status(409).json({ message: "This campaign was already sent." })
-            : res.status(404).json({ message: "Campaign not found." });
-    }
-
-    const recipients = await Recipient.find({ campaignId: campaign._id, status: "Pending" });
-    let sent = 0;
-    let failed = 0;
-    for (const recipient of recipients) {
-        try {
-            const response = await sendEmail({
-                to: recipient.email,
-                name: recipient.name,
-                subject: campaign.subject,
-                html: personalise(campaign.htmlContent, recipient)
-            });
-            await Recipient.updateOne(
-                { _id: recipient._id },
-                { messageId: response.messageId ?? null, status: "Sent" }
-            );
-            sent++;
-        } catch {
-            failed++;
-        }
-    }
-
-    // Anyone who failed is still Pending, so Send can be pressed again for them.
-    await Campaign.updateOne({ _id: campaign._id }, { status: failed ? "Draft" : "Sent" });
-    if (failed) {
-        return res.status(502).json({
-            message: `Sent ${sent}, failed ${failed}. Press Send again to retry the failed ones.`,
-            sent, failed
+    const campaign = await ownCampaign(req, req.params.campaignId);
+    if (!campaign) return res.status(404).json({ message: "Campaign not found." });
+    if (!req.user.canSend) {
+        return res.status(409).json({
+            code: "GOOGLE_SEND_PERMISSION",
+            message: "Allow MailPilot to send email from your Gmail first."
         });
     }
-    res.json({ message: "Campaign sent successfully.", sent });
+    const { status, message } = await startSending(req.user, campaign._id);
+    res.status(status).json({ message });
 };
+
+// Counted from the recipients. Someone who clicked has also opened, and everyone
+// who opened was sent the email. Delivered and Bounced are from older campaigns.
+const SENT = ["Sent", "Delivered", "Opened", "Clicked"];
+const COUNTS = { sent: SENT, opened: ["Opened", "Clicked"], clicked: ["Clicked"], failed: ["Failed", "Bounced"] };
+
+async function withCounts(campaigns) {
+    const rows = await Recipient.aggregate([
+        { $match: { campaignId: { $in: campaigns.map((c) => c._id) } } },
+        { $group: { _id: { id: "$campaignId", status: "$status" }, n: { $sum: 1 } } }
+    ]);
+    return campaigns.map((c) => {
+        const { _id, campaignName, subject, status, note, tracked, totalRecipients, createdAt } = c;
+        const count = (statuses) => rows
+            .filter((r) => String(r._id.id) === String(_id) && statuses.includes(r._id.status))
+            .reduce((sum, r) => sum + r.n, 0);
+        return {
+            _id, campaignName, subject, status, note, tracked, totalRecipients, createdAt,
+            ...Object.fromEntries(Object.entries(COUNTS).map(([name, statuses]) => [name, count(statuses)]))
+        };
+    });
+}
 
 const getCampaigns = async (req, res) => {
-    res.json(await Campaign.find({ userId: req.user._id }).sort({ createdAt: -1 }));
+    res.json(await withCounts(await Campaign.find({ userId: req.user._id }).sort({ createdAt: -1 })));
 };
-
-const percent = (part, whole) => (whole ? ((part / whole) * 100).toFixed(2) : 0);
 
 const getCampaignAnalytics = async (req, res) => {
     const campaign = await ownCampaign(req, req.params.id);
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-
-    const { campaignName, subject, htmlContent, createdAt, status, totalRecipients,
-        delivered, opened, clicked, bounced } = campaign;
-    res.json({
-        campaignName, subject, htmlContent, createdAt, status, totalRecipients,
-        delivered, opened, clicked, bounced,
-        openRate: percent(opened, delivered),
-        clickRate: percent(clicked, opened)
-    });
+    const [counts] = await withCounts([campaign]);
+    res.json({ ...counts, htmlContent: campaign.htmlContent });
 };
 
 const deleteCampaign = async (req, res) => {

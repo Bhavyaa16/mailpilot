@@ -7,7 +7,8 @@ function GoogleSuccess() {
         api.get("/current-user")
             .then(({ data }) => {
                 localStorage.setItem("user", JSON.stringify(data));
-                window.location.href = "/dashboard";
+                const next = new URLSearchParams(window.location.search).get("next");
+                window.location.href = next === "campaigns" ? "/campaigns" : "/dashboard";
             })
             .catch(() => { window.location.href = "/signin?error=google"; });
     }, []);

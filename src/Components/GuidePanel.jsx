@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 // icon, step, the one line everyone sees, extra detail, and what "Show me" points at
 const STEPS = [
     ["🔗", "Connect", "Sign in with Google.",
-        ["MailPilot can only read your Gmail. It can't send, change or delete anything."]],
+        ["MailPilot reads your emails to sort them. It can't change or delete them.", "It can only send email if you allow it, for campaigns."]],
     ["📥", "Scan", "Pick how many emails, then press Scan.",
         ["Gmail allows about 300 new emails a minute.", "Emails you already scanned are not downloaded again."], ["/dashboard", "scan"]],
     ["📊", "Explore", "See what fills your inbox.",
@@ -12,7 +12,7 @@ const STEPS = [
     ["✏️", "Correct", "Wrong category? Change it.",
         ["Open the email and click Wrong category?", "Your choice is kept."], ["/dashboard", "table"]],
     ["📣", "Send", "Email a list of people.",
-        ["Upload a CSV or Excel file with name and email columns.", "Write {{name}} where each person's name should go.", "Nothing is sent until you press Send in Campaigns."], ["/campaigns/new", "campaign"]]
+        ["Emails go out from your own Gmail. Google asks your permission the first time.", "Upload a CSV or Excel file with name and email columns.", "Write {{name}} where each person's name should go.", "Nothing is sent until you press Send in Campaigns."], ["/campaigns/new", "campaign"]]
 ];
 const CATEGORIES = [
     ["updates", "orders, bills, bank notices and security alerts"],

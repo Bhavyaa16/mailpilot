@@ -1,10 +1,10 @@
 // Each bar is a share of all recipients. The groups overlap (an opened email was
-// also delivered), so a pie would count the same person more than once.
+// also sent), so a pie would count the same person more than once.
 const ROWS = [
-    ["Delivered", "delivered", "#338ced"],
+    ["Sent", "sent", "#338ced"],
     ["Opened", "opened", "#338ced"],
     ["Clicked", "clicked", "#338ced"],
-    ["Bounced", "bounced", "#eb6263"]
+    ["Failed", "failed", "#eb6263"]
 ];
 
 function AnalyticsChart({ analytics }) {
@@ -15,7 +15,7 @@ function AnalyticsChart({ analytics }) {
             <h2 className="text-2xl font-semibold">Campaign Performance</h2>
             <p className="mb-6 mt-1 text-sm text-slate-400">Out of {total} recipients</p>
             <ul className="space-y-4">
-                {ROWS.map(([name, key, color]) => {
+                {ROWS.filter(([, key]) => analytics.tracked || !["opened", "clicked"].includes(key)).map(([name, key, color]) => {
                     const percent = total ? Math.round((analytics[key] / total) * 100) : 0;
                     return (
                         <li key={key} className="grid grid-cols-[5.5rem_1fr_6rem] items-center gap-3">

@@ -119,6 +119,23 @@ test("Google sign-in asks for offline access and rejects a forged callback", asy
     expect(forged.headers.location).toContain("/signin?error=google");
 });
 
+test("permission to send is only asked for when needed, and remembered", async () => {
+    const scopes = async (path) =>
+        new URL((await request(app).get(path).expect(302)).headers.location).searchParams;
+    expect((await scopes("/auth/google")).get("scope")).not.toContain("gmail.send");
+    const agent = request.agent(app);
+    await agent.post("/register").send(account);
+    const asked = new URL((await agent.get("/auth/google?send=1").expect(302)).headers.location).searchParams;
+    expect(asked.get("scope")).toContain("gmail.send");
+    expect(asked.get("login_hint")).toBe(account.email);
+    expect(asked.get("include_granted_scopes")).toBe("true");
+
+    const profile = { id: "g1", displayName: "Asha", emails: [{ value: account.email }] };
+    const signIn = (scope) => upsertGoogleUser({ accessToken: "a", refreshToken: "r", profile, scope });
+    expect((await signIn("email https://www.googleapis.com/auth/gmail.send")).canSend).toBe(true);
+    expect((await signIn("email")).canSend).toBe(false);
+});
+
 test("old debug routes are gone", async () => {
     for (const path of ["/debug-user", "/gmail-test", "/merge-test", "/test-ml"]) {
         await request(app).get(path).expect(404);

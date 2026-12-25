@@ -1,29 +1,56 @@
-jest.mock("../services/brevoService", () => ({ sendEmail: jest.fn() }));
+jest.mock("../services/gmailClient");
 const request = require("supertest");
 const XLSX = require("xlsx");
-const { sendEmail } = require("../services/brevoService");
+const gmail = require("../services/gmailClient");
 const app = require("../app");
 const useDatabase = require("./db");
 const Recipient = require("../models/Recipient");
 const Campaign = require("../models/Campaign");
+const User = require("../models/User");
+const { whenFinished, recoverInterrupted } = require("../services/campaignSender");
+const { updateCampaignStats } = require("../services/campaignAnalytics");
 
 useDatabase();
+let sent;
 beforeEach(() => {
-    let n = 0;
-    sendEmail.mockReset().mockImplementation(async () => ({ messageId: `<${++n}>` }));
+    sent = [];
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    gmail.gmailFor.mockReset().mockReturnValue({});
+    gmail.sendMessage.mockReset().mockImplementation(async (_g, _u, raw) => {
+        sent.push(readEmail(raw));
+        return `id${sent.length}`;
+    });
 });
 
-async function login(email) {
+function readEmail(raw) {
+    const text = Buffer.from(raw, "base64url").toString();
+    const [head, ...rest] = text.split("\r\n\r\n");
+    const body = rest.join("\r\n\r\n");
+    const html = /base64/i.test(head) ? Buffer.from(body, "base64").toString()
+        : /quoted-printable/i.test(head)
+            ? body.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+            : body;
+    return { head: head.replace(/\r\n\s/g, " "), to: /^To: .*?([^\s<>]+@[^\s<>]+)/m.exec(head)?.[1], html };
+}
+async function login(email, canSend = true) {
     const agent = request.agent(app);
-    await agent.post("/register").send({ name: "C", email, pass: "password123" });
+    const { body } = await agent.post("/register").send({ name: "C", email, pass: "password123" });
+    await User.updateOne({ _id: body.user._id }, { canSend });
+    agent.id = body.user._id;
     return agent;
 }
 const draft = {
     campaignName: "Test", subject: "Hi", htmlContent: "<p>{{name}} {{email}}</p>",
     recipients: [{ name: "<b>$& Ann</b>", email: "ann@example.com" }, { name: "Bo", email: "bo@example.com" }]
 };
-const create = async (agent) =>
-    (await agent.post("/campaign/create").send(draft).expect(201)).body.campaignId;
+const create = async (agent, extra) =>
+    (await agent.post("/campaign/create").send({ ...draft, ...extra }).expect(201)).body.campaignId;
+async function send(agent, id) {
+    await agent.post(`/campaign/send/${id}`).expect(202);
+    await whenFinished(agent.id);
+    return (await agent.get(`/campaign/analytics/${id}`).expect(200)).body;
+}
+const fail = (code) => Object.assign(new Error("failed"), { code });
 
 test("campaign routes need login, and other users' campaigns are invisible", async () => {
     await request(app).get("/campaign/list").expect(401);
@@ -35,40 +62,102 @@ test("campaign routes need login, and other users' campaigns are invisible", asy
     await other.get(`/campaign/analytics/${id}`).expect(404);
     await other.delete(`/campaign/delete/${id}`).expect(404);
     expect((await other.get("/campaign/list")).body).toEqual([]);
-    expect(sendEmail).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+});
+
+test("nothing is sent until the user allows it", async () => {
+    const agent = await login("n@example.com", false);
+    const id = await create(agent);
+    expect((await agent.post(`/campaign/send/${id}`).expect(409)).body.code).toBe("GOOGLE_SEND_PERMISSION");
+    expect((await Campaign.findById(id)).status).toBe("Draft");
 });
 
 test("sending personalises safely and cannot happen twice", async () => {
     const agent = await login("a@example.com");
-    const id = await create(agent);
-    await agent.post(`/campaign/send/${id}`).expect(200);
+    const id = await create(agent, { subject: "नमस्ते\r\nBcc: evil@example.com" });
+    const [one, two] = await Promise.all([1, 2].map(() => agent.post(`/campaign/send/${id}`)));
+    expect([one.status, two.status].sort()).toEqual([202, 409]);
+    await whenFinished(agent.id);
     await agent.post(`/campaign/send/${id}`).expect(409);
-    expect(sendEmail).toHaveBeenCalledTimes(2);
-    expect(sendEmail.mock.calls[0][0].html)
-        .toBe("<p>&#60;b&#62;$&#38; Ann&#60;/b&#62; ann@example.com</p>");
+    expect(sent.map((m) => m.to)).toEqual(["ann@example.com", "bo@example.com"]);
+    expect(sent[0].html).toContain("<p>&#60;b&#62;$&#38; Ann&#60;/b&#62; ann@example.com</p>");
+    expect(sent[0].head).not.toMatch(/^Bcc:/m);
 });
 
-test("after a failure, retrying only emails the people who were missed", async () => {
+test("opens and clicks are counted, and only our own links redirect", async () => {
+    const agent = await login("t@example.com");
+    const id = await create(agent, {
+        htmlContent: '<body><a class="x" href="https://shop.example/?a=1&amp;b=2">Go</a><a href="mailto:x@y.z">Mail</a></body>'
+    });
+    expect(await send(agent, id)).toMatchObject({ status: "Sent", sent: 2, opened: 0, clicked: 0, failed: 0, tracked: true });
+    const { html } = sent[0];
+    expect(html).toContain('href="mailto:x@y.z"');
+    const path = (url) => url.replace("https://track.example", "").replace(/&amp;/g, "&");
+    const link = path(/href="(https:\/\/track[^"]+)"/.exec(html)[1]);
+    const pixel = path(/src="(https:\/\/track[^"]+)"/.exec(html)[1]);
+    const counts = async () => (await agent.get("/campaign/list")).body[0];
+
+    await request(app).get(pixel).expect(200).expect("Content-Type", /gif/);
+    expect(await counts()).toMatchObject({ sent: 2, opened: 1, clicked: 0 });
+    const click = await request(app).get(link).expect(302);
+    expect(click.headers.location).toBe("https://shop.example/?a=1&b=2");
+    await request(app).get(pixel).expect(200);
+    expect(await counts()).toMatchObject({ sent: 2, opened: 1, clicked: 1 });
+
+    await request(app).get(link.replace("shop.example", "evil.example")).expect(400);
+    await request(app).get("/t/c/abc?u=https://evil.example").expect(400);
+    await agent.delete(`/campaign/delete/${id}`).expect(200);
+    await request(app).get(link).expect(302);
+});
+
+test("a refused address is skipped, and the rest are sent", async () => {
     const agent = await login("b@example.com");
     const id = await create(agent);
-    sendEmail.mockRejectedValueOnce(new Error("Brevo down"));
-    await agent.post(`/campaign/send/${id}`).expect(502);
-    await agent.post(`/campaign/send/${id}`).expect(200);
-    expect(sendEmail.mock.calls.map(([m]) => m.to))
-        .toEqual(["ann@example.com", "bo@example.com", "ann@example.com"]);
+    gmail.sendMessage.mockRejectedValueOnce(fail("GMAIL_REFUSED"));
+    expect(await send(agent, id)).toMatchObject({ status: "Sent", sent: 1, failed: 1 });
 });
 
-test("the webhook needs its token and never moves a status backwards", async () => {
+test("a pause keeps the unsent person, and an unclear send is never repeated", async () => {
+    const agent = await login("p@example.com");
+    const id = await create(agent);
+    gmail.sendMessage.mockRejectedValueOnce(fail("GMAIL_LIMIT"));
+    expect(await send(agent, id)).toMatchObject({ status: "Paused", sent: 0, failed: 0, note: expect.stringMatching(/tomorrow/) });
+    gmail.sendMessage.mockRejectedValueOnce(new Error("socket hang up"));
+    expect(await send(agent, id)).toMatchObject({ status: "Paused", failed: 1 });
+    expect(await send(agent, id)).toMatchObject({ status: "Sent", sent: 1, failed: 1 });
+    expect(sent.map((m) => m.to)).toEqual(["bo@example.com"]);
+});
+
+test("the daily limit covers all of a user's campaigns", async () => {
+    const agent = await login("l@example.com"); // the limit is 3 in tests
+    await send(agent, await create(agent));
+    const second = await create(agent);
+    expect(await send(agent, second)).toMatchObject({ status: "Paused", sent: 1 });
+    await Recipient.updateMany({}, { sentAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+    expect(await send(agent, second)).toMatchObject({ status: "Sent", sent: 2, note: "" });
+});
+
+test("after a restart, unfinished campaigns can continue without duplicates", async () => {
+    const agent = await login("r@example.com");
+    const id = await create(agent);
+    await Campaign.updateOne({ _id: id }, { status: "Sending" });
+    await Recipient.updateOne({ email: "ann@example.com" }, { status: "Sending" });
+    await recoverInterrupted();
+    expect(await send(agent, id)).toMatchObject({ status: "Sent", sent: 1, failed: 1 });
+    expect(sent.map((m) => m.to)).toEqual(["bo@example.com"]);
+});
+
+test("the old Brevo webhook needs its token and never moves a status backwards", async () => {
     const agent = await login("c@example.com");
     const id = await create(agent);
-    await agent.post(`/campaign/send/${id}`);
+    await Recipient.updateOne({ email: "ann@example.com" }, { status: "Sent", messageId: "<1>" });
     const hook = (event, token = "hook-secret") => request(app)
         .post(`/brevo-webhook?token=${token}`).send({ event, "message-id": "<1>" });
     await hook("delivered", "wrong").expect(401);
     await hook("click").expect(200);
     await hook("delivered").expect(200);
-    expect((await Recipient.findOne({ messageId: "<1>" })).status).toBe("Clicked");
-    expect(await Campaign.findById(id)).toMatchObject({ delivered: 1, opened: 1, clicked: 1 });
+    await updateCampaignStats(id);
+    expect((await agent.get(`/campaign/analytics/${id}`)).body).toMatchObject({ sent: 1, opened: 1, clicked: 1 });
 });
 
 test("CSV and Excel files both work", async () => {

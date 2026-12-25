@@ -12,7 +12,9 @@ const UserSchema = new mongoose.Schema({
         default: null
     },
     accessToken: String,
-    refreshToken: String
+    refreshToken: String,
+    // The user has allowed us to send campaigns from their Gmail.
+    canSend: { type: Boolean, default: false }
 });
 
 module.exports = mongoose.model("User", UserSchema);

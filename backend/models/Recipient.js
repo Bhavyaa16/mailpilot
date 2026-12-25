@@ -21,6 +21,11 @@ const recipientSchema = new mongoose.Schema({
         lowercase: true
     },
 
+    // Secret code in this person's tracking links.
+    token: String,
+
+    sentAt: Date,
+
     messageId: {
         type: String,
         default: null
@@ -30,11 +35,13 @@ const recipientSchema = new mongoose.Schema({
         type: String,
         enum: [
             "Pending",
+            "Sending",
             "Sent",
             "Delivered",
             "Opened",
             "Clicked",
-            "Bounced"
+            "Bounced",
+            "Failed"
         ],
         default: "Pending"
     }
@@ -42,5 +49,8 @@ const recipientSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+recipientSchema.index({ campaignId: 1, status: 1 });
+recipientSchema.index({ token: 1 }, { unique: true, partialFilterExpression: { token: { $type: "string" } } });
 
 module.exports = mongoose.model("Recipient", recipientSchema);

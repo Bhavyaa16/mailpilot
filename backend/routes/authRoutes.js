@@ -30,7 +30,8 @@ const publicUser = (user) => ({
     _id: user._id,
     name: user.name,
     email: user.email,
-    googleConnected: Boolean(user.googleId)
+    googleConnected: Boolean(user.googleId),
+    canSend: Boolean(user.canSend)
 });
 
 // Accept only real strings, so a query object can't be smuggled in as an email.
@@ -110,13 +111,20 @@ const stateCookie = {
     httpOnly: true, sameSite: "lax", secure: env.isProduction, path: "/auth/google"
 };
 
-router.get("/auth/google", (req, res, next) => {
+router.get("/auth/google", async (req, res, next) => {
     // Proves the callback belongs to a sign-in started in this browser.
-    const state = crypto.randomBytes(16).toString("hex");
+    // Only people who send campaigns are asked for permission to send.
+    const toSend = req.query.send === "1";
+    const state = crypto.randomBytes(16).toString("hex") + (toSend ? ".send" : "");
+    const userId = toSend && tokens.readAccessToken(req.cookies?.access_token);
+    const current = userId && await User.findById(userId).select("email");
     res.cookie("oauth_state", state, { ...stateCookie, maxAge: 10 * 60 * 1000 });
     passport.authenticate("google", {
         session: false,
-        scope: ["profile", "email", "https://www.googleapis.com/auth/gmail.readonly"],
+        scope: ["profile", "email", "https://www.googleapis.com/auth/gmail.readonly",
+            ...(toSend ? ["https://www.googleapis.com/auth/gmail.send"] : [])],
+        includeGrantedScopes: true, // keep permissions given earlier
+        loginHint: current?.email,
         accessType: "offline", // ask Google for a refresh token
         prompt: "consent",
         state
@@ -136,7 +144,7 @@ router.get("/auth/google/callback", (req, res, next) => {
                 return failed();
             }
             await tokens.startLogin(res, user._id);
-            res.redirect(`${env.frontendUrl}/google-success`);
+            res.redirect(`${env.frontendUrl}/google-success${req.query.state.endsWith(".send") ? "?next=campaigns" : ""}`);
         } catch (err) {
             next(err);
         }
