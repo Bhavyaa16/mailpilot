@@ -45,3 +45,6 @@ Job_Hunt_Kit.zip
 GmailClassifierML/data/
 GmailClassifierML/models/email_classifier_v2.pkl
 .pytest_cache
+
+# Real addresses for trying out campaigns: never upload
+test-recipients.csv
