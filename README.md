@@ -14,6 +14,8 @@ Sorts your Gmail into categories with a machine learning model, shows the result
 - **Gmail:** read-only access. Google tokens are encrypted (AES-256-GCM) and never sent to the browser.
 - **Scanning:** runs in the background with live progress. It stays within Google's limit of about 300 emails a minute, and saved emails are never downloaded twice.
 - **Classifying:** a TF-IDF and logistic regression model sorts emails into eight categories, in batches. If the model changes, saved emails are re-classified without going back to Gmail.
+- **Corrections:** "Wrong category?" fixes an email for good and saves it as a training example.
+- **Job tracker:** finds applications you made and sorts them into Applied, Test, Interview, Offer and Rejected. It uses plain rules on your own server, ignores job adverts, and lets you edit, add or remove cards.
 - **Campaigns:** upload CSV or Excel recipients, send through Brevo, and track opens and clicks with a webhook.
 
 ## Set up
@@ -44,10 +46,12 @@ The original model did badly on a real inbox, so it was retrained:
 2. It also wrote made-up emails for rare categories such as job and personal (`generateExamples.js`). These are used for training only, never for scoring.
 3. `GmailClassifierML/train.py --save` compares the models and saves the new one. `backend/scripts/reclassify.js` then re-sorts saved emails.
 
+To include your own corrections, run `node scripts/exportCorrections.js` in `backend` before `train.py`. They replace the LLM's labels.
+
 | Test | Original | Retrained |
 | --- | --- | --- |
 | Newest 198 emails, after training on older ones | 27% | 89% |
-| Emails from senders never seen in training | 24% | 68% |
+| Emails from senders never seen in training | 24% | 59% (average of four splits, 54% to 69%) |
 | 23 hand-written emails (`probes.json`) | 9 | 19 |
 
 The percentages are agreement with the LLM's labels, not accuracy checked by a person. Personal, forum and spam emails were rare in the real data, so results for those are weaker.

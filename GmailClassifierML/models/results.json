@@ -17,7 +17,14 @@
       "agreement": 0.35,
       "macro_f1": 0.065,
       "original_6_categories": 0.364
-    }
+    },
+    "retrained_splits": [
+      0.543,
+      0.546,
+      0.69,
+      0.565
+    ],
+    "retrained_average": 0.586
   },
   "newest emails": {
     "emails": 198,

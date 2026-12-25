@@ -59,6 +59,16 @@ test("a new model re-classifies saved emails without calling Gmail again", async
     expect(await Email.countDocuments({ modelVersion: "v2" })).toBe(60);
 });
 
+test("a new model never overrides the user's correction", async () => {
+    const user = await login();
+    await scan(user, 3);
+    const email = await Email.findOne({ gmailId: "m0" });
+    await user.agent.patch(`/emails/${email._id}/category`).send({ category: "personal" }).expect(200);
+    version = "v2";
+    expect(await scan(user, 3)).toMatchObject({ status: "done", done: 3 });
+    expect((await user.agent.get("/stats")).body.categories).toEqual({ updates: 2, personal: 1 });
+});
+
 test("saved emails are private to their owner", async () => {
     const one = await login("one@example.com");
     await scan(one, 10);

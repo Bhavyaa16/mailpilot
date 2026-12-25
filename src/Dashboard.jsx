@@ -29,6 +29,8 @@ function Dashboard() {
     const [page, setPage] = useState(1);
     const [list, setList] = useState({ emails: [], total: 0, pages: 0 });
     const [loaded, setLoaded] = useState(false);
+    const [fixing, setFixing] = useState(null); // id of the email being corrected
+    const [fixError, setFixError] = useState("");
 
     const scanning = scan.status === "running";
     const data = Object.entries(stats?.categories ?? {})
@@ -81,7 +83,23 @@ function Dashboard() {
         }
     };
 
+    const correct = async (id, name) => {
+        setFixError("");
+        try {
+            const { data } = await api.patch(`/emails/${id}/category`, { category: name });
+            setList((old) => ({
+                ...old,
+                emails: old.emails.map((e) => (e._id === id ? { ...e, ...data } : e))
+            }));
+            setFixing(null);
+            setStats((await api.get("/stats")).data);
+        } catch (error) {
+            setFixError(error.response?.data?.message || "Could not save the correction.");
+        }
+    };
+
     const chooseCategory = (name) => {
+        setFixing(null);
         setCategory(name);
         setPage(1);
     };
@@ -199,7 +217,23 @@ function Dashboard() {
                             <div key={email._id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                                 <h4 className="font-semibold text-white">{email.subject}</h4>
                                 <p className="mt-2 text-sm text-slate-400">{email.snippet}</p>
-                                <p className="mt-3 text-sm font-medium text-emerald-400">Category: {email.category}</p>
+                                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                                    <p className="font-medium text-emerald-400">
+                                        Category: {email.category}{email.correctedAt && " (corrected by you)"}
+                                    </p>
+                                    {fixing === email._id ? (
+                                        <>
+                                            <select autoFocus aria-label="Correct category" value="" onChange={(e) => correct(email._id, e.target.value)} className="rounded border border-slate-700 bg-slate-800 px-2 py-1">
+                                                <option value="" disabled>Choose the right one</option>
+                                                {Object.keys(CATEGORY_COLORS).filter((name) => name !== email.category).map((name) => <option key={name}>{name}</option>)}
+                                            </select>
+                                            <button onClick={() => setFixing(null)} className="text-slate-400 hover:underline">Cancel</button>
+                                            {fixError && <span role="alert" className="text-rose-400">{fixError}</span>}
+                                        </>
+                                    ) : (
+                                        <button onClick={() => { setFixError(""); setFixing(email._id); }} className="text-slate-400 hover:underline">Wrong category?</button>
+                                    )}
+                                </div>
                             </div>
                         ))}
                     </div>

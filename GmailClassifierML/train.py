@@ -42,8 +42,16 @@ def build():
 
 
 def load():
-    lines = (HERE / "data" / "labelled.jsonl").read_text(encoding="utf-8").splitlines()
-    rows = [json.loads(line) for line in lines if line]
+    by_id = {}
+    # Read last, so the user's own corrections replace the LLM's labels.
+    for name in ("labelled.jsonl", "corrections.jsonl"):
+        path = HERE / "data" / name
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line:
+                    row = json.loads(line)
+                    by_id[row["id"]] = row
+    rows = list(by_id.values())
     # The same alert sent many times would count as many wins; keep one copy.
     return list({(to_text(r), r["label"]): r for r in rows}.values()), len(rows)
 
@@ -62,6 +70,15 @@ def fit(texts, labels):
     return build().fit([*texts, *extra_texts], [*labels, *extra_labels])
 
 
+def guess_unseen(texts, labels, groups, seed):
+    """Guesses every email using a model that never saw its sender."""
+    guess = np.empty(len(texts), dtype=object)
+    folds = StratifiedGroupKFold(5, shuffle=True, random_state=seed)
+    for train, test in folds.split(texts, labels, groups):
+        guess[test] = fit(texts[train], labels[train]).predict(texts[test])
+    return guess
+
+
 def main():
     rows, total = load()
     texts = np.array([to_text(r) for r in rows], dtype=object)
@@ -75,9 +92,11 @@ def main():
     old = model.predict(vectorizer.transform(
         [f"{r['subject']} {r['snippet']}" for r in rows]))
 
-    new = np.empty(len(rows), dtype=object)
-    for train, test in StratifiedGroupKFold(5, shuffle=True, random_state=0).split(texts, labels, groups):
-        new[test] = fit(texts[train], labels[train]).predict(texts[test])
+    # A few senders send most of the mail, so one split can be lucky: use four.
+    guesses = joblib.Parallel(n_jobs=4)(
+        joblib.delayed(guess_unseen)(texts, labels, groups, seed) for seed in range(4))
+    new = guesses[0]
+    splits = [round(float((g == labels).mean()), 3) for g in guesses]
 
     shared = np.isin(labels, model.classes_)
     result = {"emails": len(rows), "senders": len(set(groups))}
@@ -98,6 +117,9 @@ def main():
             print(f"  {name:20}", scores)
 
     compare("unseen senders", new, np.arange(len(rows)))
+    result["unseen senders"]["retrained_splits"] = splits
+    result["unseen senders"]["retrained_average"] = round(sum(splits) / len(splits), 3)
+    print(f"  retrained on four splits: {splits}, average {sum(splits) / len(splits):.1%}")
 
     # Gmail ids increase over time within one inbox, so split each inbox alone.
     inboxes = {}

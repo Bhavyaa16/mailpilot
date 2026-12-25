@@ -12,6 +12,7 @@ const tokens = require("../services/authTokens");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 const Email = require("../models/Email");
+const Application = require("../models/Application");
 const EmailStats = require("../models/EmailStats");
 const Campaign = require("../models/Campaign");
 const Recipient = require("../models/Recipient");
@@ -98,6 +99,7 @@ router.delete("/delete-user", requireAuth, async (req, res) => {
     await Promise.all([
         Campaign.deleteMany({ userId }),
         Email.deleteMany({ userId }),
+        Application.deleteMany({ userId }),
         EmailStats.deleteMany({ email: req.user.email }),
         RefreshToken.deleteMany({ userId })
     ]);

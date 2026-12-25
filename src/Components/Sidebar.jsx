@@ -35,6 +35,13 @@ function Sidebar() {
                     </NavLink>
 
                     <NavLink
+                        to="/applications"
+                        className="block rounded-lg px-4 py-3 text-slate-300 hover:bg-slate-800"
+                    >
+                        Job Applications
+                    </NavLink>
+
+                    <NavLink
                         to="/campaigns"
                         className="block rounded-lg px-4 py-3 text-slate-300 hover:bg-slate-800"
                     >

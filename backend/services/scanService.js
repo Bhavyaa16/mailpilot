@@ -1,7 +1,8 @@
 const Email = require("../models/Email");
-const EmailStats = require("../models/EmailStats");
 const gmailClient = require("./gmailClient");
 const classifier = require("./classifier");
+const refreshStats = require("./statsService");
+const { syncApplications } = require("./applicationService");
 
 const BATCH = 50;
 const PARALLEL = 10;
@@ -40,10 +41,10 @@ async function run(user, count, scan) {
     const ids = await gmailClient.listMessageIds(gmail, user, count);
 
     const saved = await Email.find({ userId: user._id, gmailId: { $in: ids } })
-        .select("gmailId from subject snippet modelVersion -_id").lean();
+        .select("gmailId from subject snippet modelVersion correctedAt -_id").lean();
     const savedIds = new Set(saved.map((e) => e.gmailId));
     const missing = ids.filter((id) => !savedIds.has(id));
-    const outdated = saved.filter((e) => e.modelVersion !== version);
+    const outdated = saved.filter((e) => e.modelVersion !== version && !e.correctedAt);
 
     scan.total = ids.length;
     scan.fetched = 0;
@@ -51,7 +52,13 @@ async function run(user, count, scan) {
 
     // Saved by an older model: classify again without going back to Gmail.
     for (const batch of chunks(outdated, 500)) {
-        await save(user._id, await classifier.classify(batch));
+        const sorted = await classifier.classify(batch);
+        await Email.bulkWrite(sorted.map((e) => ({
+            updateOne: {
+                filter: { userId: user._id, gmailId: e.gmailId, correctedAt: null },
+                update: { $set: { category: e.category, modelVersion: e.modelVersion } }
+            }
+        })));
         scan.done += batch.length;
     }
 
@@ -63,19 +70,8 @@ async function run(user, count, scan) {
         scan.done += batch.length;
     }
 
-    const counts = await Email.aggregate([
-        { $match: { userId: user._id, gmailId: { $in: ids } } },
-        { $group: { _id: "$category", n: { $sum: 1 } } }
-    ]);
-    await EmailStats.findOneAndUpdate(
-        { email: user.email },
-        {
-            categories: Object.fromEntries(counts.map((c) => [c._id, c.n])),
-            emailsAnalysed: counts.reduce((sum, c) => sum + c.n, 0),
-            updatedAt: new Date()
-        },
-        { upsert: true }
-    );
+    await refreshStats(user, { updatedAt: new Date() });
+    await syncApplications(user._id);
 }
 
 function startScan(user, count) {

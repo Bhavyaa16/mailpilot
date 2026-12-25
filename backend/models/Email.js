@@ -10,7 +10,9 @@ const emailSchema = new mongoose.Schema({
     gmailLabels: { type: [String], default: [] },
     category: { type: String, required: true },
     // Lets us re-classify saved emails after the model is retrained.
-    modelVersion: { type: String, required: true }
+    modelVersion: { type: String, required: true },
+    // Set when the user fixes the category; the model never overrides it.
+    correctedAt: Date
 }, { timestamps: true });
 
 emailSchema.index({ userId: 1, gmailId: 1 }, { unique: true });
