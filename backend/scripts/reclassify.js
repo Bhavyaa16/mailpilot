@@ -1,5 +1,4 @@
-// Re-sorts every saved email after the model changes, without calling Gmail,
-// and brings the job tracker up to date.
+// Re-sorts every saved email after the model changes, without calling Gmail.
 //   node scripts/reclassify.js     (the ML service must be running)
 require("../config/env");
 const mongoose = require("mongoose");
@@ -7,7 +6,6 @@ const Email = require("../models/Email");
 const User = require("../models/User");
 const classifier = require("../services/classifier");
 const refreshStats = require("../services/statsService");
-const { syncApplications } = require("../services/applicationService");
 
 async function main() {
     await mongoose.connect(process.env.MONGO_URI);
@@ -23,7 +21,6 @@ async function main() {
             } })));
         }
         if (old.length) console.log(`${old.length} emails re-sorted:`, await refreshStats(user));
-        await syncApplications(user._id);
     }
 }
 

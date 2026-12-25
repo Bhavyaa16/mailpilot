@@ -5,7 +5,6 @@ const EmailStats = require("../models/EmailStats");
 const CATEGORIES = require("../lib/categories");
 const { startScan, getScan } = require("../services/scanService");
 const refreshStats = require("../services/statsService");
-const { syncApplications, forgetEmail, SOURCES } = require("../services/applicationService");
 
 const router = express.Router();
 const MAX_SCAN = 1000;
@@ -56,8 +55,6 @@ router.patch("/emails/:id/category", requireAuth, async (req, res) => {
         { returnDocument: "after" }
     );
     if (!email) return res.status(404).json({ message: "Email not found" });
-    if (SOURCES.includes(category)) await syncApplications(req.user._id);
-    else await forgetEmail(req.user._id, email.gmailId);
     await refreshStats(req.user);
     res.json({ _id: email._id, category, correctedAt: email.correctedAt });
 });

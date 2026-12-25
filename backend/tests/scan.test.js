@@ -69,6 +69,17 @@ test("a new model never overrides the user's correction", async () => {
     expect((await user.agent.get("/stats")).body.categories).toEqual({ updates: 2, personal: 1 });
 });
 
+test("corrections need a real category and the email's owner", async () => {
+    const one = await login("one@example.com");
+    await scan(one, 1);
+    const url = `/emails/${(await Email.findOne())._id}/category`;
+    await one.agent.patch(url).send({ category: "nonsense" }).expect(400);
+    const two = await login("two@example.com");
+    await two.agent.patch(url).send({ category: "spam" }).expect(404);
+    await request(app).patch(url).send({ category: "spam" }).expect(401);
+    expect((await Email.findOne()).category).toBe("updates");
+});
+
 test("saved emails are private to their owner", async () => {
     const one = await login("one@example.com");
     await scan(one, 10);

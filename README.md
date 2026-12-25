@@ -15,7 +15,6 @@ Sorts your Gmail into categories with a machine learning model, shows the result
 - **Scanning:** runs in the background with live progress. It stays within Google's limit of about 300 emails a minute, and saved emails are never downloaded twice.
 - **Classifying:** a TF-IDF and logistic regression model sorts emails into eight categories, in batches. If the model changes, saved emails are re-classified without going back to Gmail.
 - **Corrections:** "Wrong category?" fixes an email for good and saves it as a training example.
-- **Job tracker:** finds applications you made and sorts them into Applied, Test, Interview, Offer and Rejected. It uses plain rules on your own server, ignores job adverts, and lets you edit, add or remove cards.
 - **Campaigns:** upload CSV or Excel recipients, send through Brevo, and track opens and clicks with a webhook.
 
 ## Set up

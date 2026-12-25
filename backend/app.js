@@ -25,7 +25,6 @@ app.use((req, res, next) => {
 app.use(require("./routes/authRoutes"));
 app.use(require("./routes/emailRoutes"));
 app.use("/campaign", require("./middleware/requireAuth"), require("./routes/campaignRoutes"));
-app.use("/applications", require("./middleware/requireAuth"), require("./routes/applicationRoutes"));
 
 app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);

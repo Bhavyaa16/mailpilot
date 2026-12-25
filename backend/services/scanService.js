@@ -2,7 +2,6 @@ const Email = require("../models/Email");
 const gmailClient = require("./gmailClient");
 const classifier = require("./classifier");
 const refreshStats = require("./statsService");
-const { syncApplications } = require("./applicationService");
 
 const BATCH = 50;
 const PARALLEL = 10;
@@ -71,7 +70,6 @@ async function run(user, count, scan) {
     }
 
     await refreshStats(user, { updatedAt: new Date() });
-    await syncApplications(user._id);
 }
 
 function startScan(user, count) {
