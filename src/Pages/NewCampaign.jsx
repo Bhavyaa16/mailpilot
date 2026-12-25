@@ -18,7 +18,7 @@ function NewCampaign() {
     return (
 
         <div className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-6xl space-y-5">
+            <div data-guide="campaign" className="mx-auto max-w-6xl space-y-5 rounded-2xl">
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
                     <h1 className="text-3xl font-semibold text-white">Create New Campaign</h1>
                     <p className="mt-2 text-sm text-slate-400">Start with campaign basics, email content, recipients, and a final review.</p>

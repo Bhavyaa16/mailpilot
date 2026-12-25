@@ -29,7 +29,7 @@ function EmailBody({ id, snippet }) {
                     title="Email content"
                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                     srcDoc={page(body.html, images)}
-                    className="h-96 w-full rounded-lg bg-white"
+                    className="h-[70vh] w-full rounded-lg bg-white"
                 />
                 {!images && /<img/i.test(body.html) && (
                     <button onClick={() => setImages(true)} className="block text-blue-400 hover:underline">Show images</button>
@@ -39,7 +39,7 @@ function EmailBody({ id, snippet }) {
     }
     return (
         <>
-            <p className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words">{body?.text || snippet}</p>
+            <p className="max-h-[70vh] overflow-y-auto whitespace-pre-wrap break-words">{body?.text || snippet}</p>
             {!body && !error && <p className="text-slate-400">Loading the full email...</p>}
             {error && <p role="alert" className="text-rose-400">{error}</p>}
         </>

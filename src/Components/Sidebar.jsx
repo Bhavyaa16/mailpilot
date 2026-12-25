@@ -54,10 +54,10 @@ function Sidebar() {
 
                     <button
                         onClick={() => setGuideOpen(true)}
-                        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-slate-300 hover:bg-slate-800"
+                        className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-left text-slate-300 hover:bg-slate-800"
                     >
-                        <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-xs font-semibold">?</span>
                         Guide
+                        <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-xs font-semibold">?</span>
                     </button>
 
                 </nav>

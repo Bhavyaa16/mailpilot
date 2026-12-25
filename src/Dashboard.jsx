@@ -86,7 +86,7 @@ function Dashboard() {
                     </div>
                 </section>
 
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
+                <section data-guide="scan" className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
                     <div className="flex flex-wrap gap-3">
                         {[10, 50, 100, 500, 1000].map((count) => (
                             <button key={count} onClick={() => setEmailCount(count)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === count ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
@@ -120,7 +120,7 @@ function Dashboard() {
                     )}
                 </section>
 
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
+                <section data-guide="charts" aria-busy={!loaded} className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
                     {!stats && <h3 className="text-lg text-slate-300">{loaded ? "No scan yet. Choose how many emails and press Scan." : "Loading Gmail Stats..."}</h3>}
                     {stats && (
                         <div className="space-y-3">

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import api from "../services/api";
+import CategoryFilter from "./CategoryFilter";
 import EmailBody from "./EmailBody";
 
 const PAGE_SIZE = 10;
@@ -10,7 +11,6 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
     const [picked, setPicked] = useState(names);
     const [page, setPage] = useState(1);
     const [list, setList] = useState({ emails: [], total: 0, pages: 0 });
-    const [filterOpen, setFilterOpen] = useState(false);
     const [openId, setOpenId] = useState(null); // email whose preview is shown
     const [fixing, setFixing] = useState(null); // email being corrected
     const [error, setError] = useState("");
@@ -43,8 +43,6 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
         setPicked(next);
         goTo(1);
     };
-    const toggle = (name) =>
-        pick(picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name]);
 
     const correct = async (id, name) => {
         setError("");
@@ -64,7 +62,7 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
     const pageButton = "min-w-9 rounded-lg bg-slate-800 px-3 py-2 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40";
 
     return (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
+        <section data-guide="table" aria-busy={!list.page && !error} className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">Classified Emails ({list.total})</h2>
                 {list.pages > 1 && (
@@ -88,35 +86,19 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                             <th className="w-16 px-4 py-3 font-medium">No.</th>
                             <th className="w-44 px-4 py-3 font-medium">Date and time</th>
                             <th className="w-48 px-4 py-3 font-medium">
-                                <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} className="hover:text-white">
-                                    Category {!all && `(${picked.length})`} {filterOpen ? "▴" : "▾"}
-                                </button>
+                                <CategoryFilter colors={colors} counts={counts} picked={picked} onPick={pick} />
                             </th>
                             <th className="px-4 py-3 font-medium">Subject</th>
+                            <th className="w-24 px-4 py-3"><span className="sr-only">Read</span></th>
                         </tr>
-                        {filterOpen && (
-                            <tr className="border-t border-slate-700">
-                                <td colSpan={4} className="px-4 py-3">
-                                    <div className="flex flex-wrap gap-x-5 gap-y-2">
-                                        <label className="flex cursor-pointer items-center gap-2 font-medium text-white">
-                                            <input type="checkbox" checked={all} onChange={() => pick(all ? [] : names)} />
-                                            Select all
-                                        </label>
-                                        {names.map((name) => (
-                                            <label key={name} className="flex cursor-pointer items-center gap-2">
-                                                <input type="checkbox" checked={picked.includes(name)} onChange={() => toggle(name)} />
-                                                {label(name)} ({counts?.[name] ?? 0})
-                                            </label>
-                                        ))}
-                                    </div>
-                                </td>
-                            </tr>
-                        )}
                     </thead>
                     <tbody>
                         {list.emails.map((email, i) => (
                             <Fragment key={email._id}>
-                                <tr className="border-t border-slate-800 hover:bg-slate-800/40">
+                                <tr
+                                    onClick={() => { setOpenId(openId === email._id ? null : email._id); setFixing(null); }}
+                                    className="cursor-pointer border-t border-slate-800 hover:bg-slate-800/40"
+                                >
                                     <td className="px-4 py-3 text-slate-400">{(list.page - 1) * PAGE_SIZE + i + 1}</td>
                                     <td className="px-4 py-3 text-slate-400">
                                         {email.receivedAt && new Date(email.receivedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}
@@ -127,19 +109,21 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                                             {label(email.category)}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className="truncate px-4 py-3 text-white">{email.subject || "(no subject)"}</td>
+                                    <td className="px-4 py-3 text-right">
+                                        {/* No handler needed: a click here also counts as a click on the row. */}
                                         <button
-                                            onClick={() => { setOpenId(openId === email._id ? null : email._id); setFixing(null); }}
                                             aria-expanded={openId === email._id}
-                                            className="block w-full truncate text-left text-white hover:underline"
+                                            aria-label={`${openId === email._id ? "Close" : "Read"} email: ${email.subject}`}
+                                            className="rounded-lg bg-slate-800 px-3 py-1 text-blue-300 hover:bg-slate-700"
                                         >
-                                            {email.subject || "(no subject)"}
+                                            {openId === email._id ? "Close" : "Read"}
                                         </button>
                                     </td>
                                 </tr>
                                 {openId === email._id && (
                                     <tr className="bg-slate-950/60">
-                                        <td colSpan={4} className="space-y-2 px-4 py-3 text-slate-300">
+                                        <td colSpan={5} className="space-y-2 px-4 py-3 text-slate-300">
                                             <p className="break-words text-slate-400">From: {email.from}</p>
                                             <EmailBody id={email._id} snippet={email.snippet} />
                                             {email.correctedAt && <p className="text-emerald-400">Category corrected by you</p>}
@@ -160,7 +144,7 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                             </Fragment>
                         ))}
                         {!list.emails.length && (
-                            <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">No emails to show.</td></tr>
+                            <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">No emails to show.</td></tr>
                         )}
                     </tbody>
                 </table>
