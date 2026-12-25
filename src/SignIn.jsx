@@ -1,0 +1,95 @@
+import { useState } from "react";
+import axios from "axios";
+
+function SignIn(){
+    const [email,setEmail]=useState("");
+    const [pass,setPass]=useState("");
+    const handleEmailChange=(e)=>{
+        setEmail(e.target.value);
+    }
+    
+    const handlePassChange=(e)=>{
+        setPass(e.target.value);
+    }
+    const handleSignIn = async () => {
+
+    if(!email || !pass){
+        alert("Please fill all the fields");
+        return;
+    }
+
+    try {
+
+        const response = await axios.post(
+            "http://localhost:5000/login",
+            {
+                email,
+                pass
+            }
+        );
+
+        localStorage.setItem(
+            "user",
+            JSON.stringify(response.data.user)
+        );
+
+        window.location.href = "/dashboard";
+
+    } catch (error) {
+
+        alert(error.response?.data?.message);
+
+    }
+
+    setEmail("");
+    setPass("");
+}
+    return (
+        <div className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-md flex-col rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl shadow-black/20">
+                <h1 className="text-3xl font-semibold">Sign In</h1>
+                <p className="mt-2 text-sm text-slate-400">Welcome back! Sign in to continue.</p>
+
+                <button
+                    onClick={() => {
+                        window.location.href ="http://localhost:5000/auth/google";
+                    }}
+                    className="mt-6 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium transition hover:bg-slate-700"
+                >
+                    Continue With Google
+                </button>
+
+                <div className="mt-6 space-y-4">
+                    <div>
+                        <label className="mb-1 block text-sm text-slate-300">Email</label>
+                        <input
+                            placeholder="Enter your email"
+                            value={email}
+                            type="email"
+                            onChange={handleEmailChange}
+                            className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none ring-0 placeholder:text-slate-500"
+                        />
+                    </div>
+                    <div>
+                        <label className="mb-1 block text-sm text-slate-300">Password</label>
+                        <input
+                            placeholder="Enter your password"
+                            value={pass}
+                            type="password"
+                            onChange={handlePassChange}
+                            className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none ring-0 placeholder:text-slate-500"
+                        />
+                    </div>
+                </div>
+
+                <button onClick={handleSignIn} className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium transition hover:bg-blue-500">
+                    Sign In
+                </button>
+                <p className="mt-4 text-sm text-slate-400">
+                    <a href="/signup" className="text-blue-400 hover:text-blue-300">New User?</a>
+                </p>
+            </div>
+        </div>
+    )
+}
+export default SignIn;             
