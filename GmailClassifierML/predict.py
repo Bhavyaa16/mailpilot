@@ -1,21 +1,26 @@
+import hashlib
+from pathlib import Path
+
 import joblib
-import sys
-model = joblib.load("models/email_classifier.pkl")
-vectorizer = joblib.load("models/vectorizer.pkl")
 
-# email = """
-# Your post received 10 new replies.
-# """
-def classify_email(email_text):
+MODELS = Path(__file__).parent / "models"
+MODEL_FILE = MODELS / "email_classifier.pkl"
+VECTORIZER_FILE = MODELS / "vectorizer.pkl"
 
-    vector = vectorizer.transform([email_text])
+model = joblib.load(MODEL_FILE)
+vectorizer = joblib.load(VECTORIZER_FILE)
 
-    prediction = model.predict(vector)
+# Changes whenever the model files change, so the backend knows to re-classify.
+VERSION = hashlib.sha256(
+    MODEL_FILE.read_bytes() + VECTORIZER_FILE.read_bytes()
+).hexdigest()[:12]
 
-    return prediction[0]
-email = """
-Your friend commented on your photo
-"""
 
-print(classify_email(email))
+def classify_emails(texts):
+    if not texts:
+        return []
+    return [str(c) for c in model.predict(vectorizer.transform(texts))]
 
+
+def classify_email(text):
+    return classify_emails([text])[0]

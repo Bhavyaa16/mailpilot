@@ -1,5 +1,5 @@
 import { useState } from "react";
-import axios from "axios";
+import api, { API_URL } from "./services/api";
 
 function SignIn(){
     const [email,setEmail]=useState("");
@@ -20,8 +20,8 @@ function SignIn(){
 
     try {
 
-        const response = await axios.post(
-            "http://localhost:5000/login",
+        const response = await api.post(
+            "/login",
             {
                 email,
                 pass
@@ -37,7 +37,7 @@ function SignIn(){
 
     } catch (error) {
 
-        alert(error.response?.data?.message);
+        alert(error.response?.data?.message || "Could not reach the server.");
 
     }
 
@@ -50,9 +50,13 @@ function SignIn(){
                 <h1 className="text-3xl font-semibold">Sign In</h1>
                 <p className="mt-2 text-sm text-slate-400">Welcome back! Sign in to continue.</p>
 
+                {new URLSearchParams(window.location.search).get("error") === "google" && (
+                    <p className="mt-4 text-sm text-rose-400">Google sign-in didn’t work. Please try again.</p>
+                )}
+
                 <button
                     onClick={() => {
-                        window.location.href ="http://localhost:5000/auth/google";
+                        window.location.href =`${API_URL}/auth/google`;
                     }}
                     className="mt-6 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium transition hover:bg-slate-700"
                 >

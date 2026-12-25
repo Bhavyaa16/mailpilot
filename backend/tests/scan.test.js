@@ -1,0 +1,89 @@
+jest.mock("../services/gmailClient");
+jest.mock("../services/classifier");
+const request = require("supertest");
+const gmail = require("../services/gmailClient");
+const classifier = require("../services/classifier");
+const app = require("../app");
+const useDatabase = require("./db");
+const Email = require("../models/Email");
+const { getScan } = require("../services/scanService");
+const { RateLimiter } = require("../services/rateLimiter");
+
+useDatabase();
+
+let version;
+let inbox;
+beforeEach(() => {
+    jest.clearAllMocks();
+    version = "v1";
+    inbox = Array.from({ length: 120 }, (_, i) => `m${i}`);
+    gmail.gmailFor.mockReturnValue({});
+    gmail.listMessageIds.mockImplementation(async (_g, _u, count) => inbox.slice(0, count));
+    gmail.getMessage.mockImplementation(async (_g, _u, id) => ({
+        gmailId: id, subject: `Subject ${id}`, from: "a@b.c", snippet: "", gmailLabels: [],
+        receivedAt: new Date()
+    }));
+    classifier.modelVersion.mockImplementation(async () => version);
+    classifier.classify.mockImplementation(async (emails) =>
+        emails.map((e) => ({ ...e, category: "updates", modelVersion: version })));
+});
+
+async function login(email = "scan@example.com") {
+    const agent = request.agent(app);
+    const { body } = await agent.post("/register").send({ name: "S", email, pass: "password123" });
+    return { agent, id: body.user._id };
+}
+async function scan({ agent, id }, count) {
+    await agent.post("/emails/scan").send({ count }).expect(202);
+    await getScan(id).finished;
+    return (await agent.get("/emails/scan")).body;
+}
+
+test("a repeat scan only fetches new emails", async () => {
+    const user = await login();
+    expect(await scan(user, 120)).toMatchObject({ status: "done", done: 120, fetched: 120 });
+    inbox.unshift("new1", "new2");
+    expect(await scan(user, 122)).toMatchObject({ status: "done", done: 122, fetched: 2 });
+    expect(gmail.getMessage).toHaveBeenCalledTimes(122);
+    expect((await user.agent.get("/stats")).body).toMatchObject({
+        emailsAnalysed: 122, categories: { updates: 122 }
+    });
+});
+
+test("a new model re-classifies saved emails without calling Gmail again", async () => {
+    const user = await login();
+    await scan(user, 60);
+    version = "v2";
+    expect(await scan(user, 60)).toMatchObject({ status: "done", fetched: 0 });
+    expect(gmail.getMessage).toHaveBeenCalledTimes(60);
+    expect(await Email.countDocuments({ modelVersion: "v2" })).toBe(60);
+});
+
+test("saved emails are private to their owner", async () => {
+    const one = await login("one@example.com");
+    await scan(one, 10);
+    const two = await login("two@example.com");
+    expect((await one.agent.get("/emails")).body.total).toBe(10);
+    expect((await two.agent.get("/emails")).body.total).toBe(0);
+    await request(app).get("/emails").expect(401);
+});
+
+test("bad counts are refused and failures are reported", async () => {
+    const user = await login();
+    for (const count of [0, 1001, "ten"]) {
+        await user.agent.post("/emails/scan").send({ count }).expect(400);
+    }
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    gmail.listMessageIds.mockRejectedValue(
+        Object.assign(new Error("Sign in again"), { code: "GOOGLE_RECONNECT" }));
+    expect(await scan(user, 10)).toMatchObject({ status: "failed", code: "GOOGLE_RECONNECT" });
+});
+
+test("rate limiter never exceeds its budget in any window", async () => {
+    const limiter = new RateLimiter(100, 200);
+    const times = [];
+    await Promise.all(Array.from({ length: 15 }, () => limiter.take(20).then(() => times.push(Date.now()))));
+    for (const t of times) {
+        expect(times.filter((x) => x >= t && x < t + 195).length).toBeLessThanOrEqual(5);
+    }
+});

@@ -4,7 +4,6 @@ import Signup from "./Signup";
 import SignIn from "./SignIn";
 import GoogleSuccess from "./GoogleSuccess";
 import Dashboard from "./Dashboard";
-import Classify from "./Pages/Classify";
 import Campaigns from "./Pages/Campaigns";
 import NewCampaign from "./Pages/NewCampaign";
 import CampaignAnalytics from "./Pages/CampaignAnalytics";

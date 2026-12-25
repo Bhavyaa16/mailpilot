@@ -1,366 +1,149 @@
-
+const path = require("path");
 const Campaign = require("../models/Campaign");
 const Recipient = require("../models/Recipient");
 const parseCSV = require("../utils/parseCSV");
+const parseExcel = require("../utils/parseExcel");
 const validateEmails = require("../utils/validateEmails");
 const { sendEmail } = require("../services/brevoService");
 
+const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const personalise = (html, recipient) => html.replace(
+    /{{\s*(name|email)\s*}}/g,
+    (_, field) => escapeHtml(recipient[field])
+);
+
+// Every lookup includes the owner, so one user can never reach another's data.
+const ownCampaign = (req, id) => Campaign.findOne({ _id: id, userId: req.user._id });
 
 const createCampaign = async (req, res) => {
-
-    try {
-
-        const {
-            campaignName,
-            subject,
-            htmlContent,
-            recipients,
-            userId
-        } = req.body;
-
-        const campaign = await Campaign.create({
-
-            userId,
-
-            campaignName,
-
-            subject,
-
-            htmlContent,
-
-            totalRecipients: recipients.length
-
-        });
-
-        const recipientData = recipients.map((recipient) => {
-
-            return {
-
-                campaignId: campaign._id,
-
-                name: recipient.name,
-
-                email: recipient.email
-
-            };
-
-        });
-
-        await Recipient.insertMany(recipientData);
-
-        res.status(201).json({
-
-            message: "Campaign created successfully.",
-
-            campaignId: campaign._id,
-
-            totalRecipients: recipients.length
-
-        });
-
+    const { campaignName, subject, htmlContent, recipients } = req.body ?? {};
+    if (![campaignName, subject, htmlContent].every((v) => typeof v === "string" && v.trim())) {
+        return res.status(400).json({ message: "Name, subject and content are required." });
+    }
+    // Checked again here because the browser could send anything.
+    const { validRecipients } = validateEmails(
+        (Array.isArray(recipients) ? recipients : []).map((r) => ({
+            name: String(r?.name ?? ""), email: String(r?.email ?? "")
+        }))
+    );
+    if (!validRecipients.length) {
+        return res.status(400).json({ message: "Add at least one valid recipient." });
     }
 
-    catch (error) {
+    const campaign = await Campaign.create({
+        userId: req.user._id,
+        campaignName,
+        subject,
+        htmlContent,
+        totalRecipients: validRecipients.length
+    });
+    await Recipient.insertMany(validRecipients.map((r) => ({ ...r, campaignId: campaign._id })));
 
-        console.log(error);
-
-        res.status(500).json({
-
-            message: error.message
-
-        });
-
-    }
-
+    res.status(201).json({
+        message: "Campaign created successfully.",
+        campaignId: campaign._id,
+        totalRecipients: validRecipients.length
+    });
 };
+
 const uploadRecipients = async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: "No file uploaded." });
 
+    const isCSV = path.extname(req.file.originalname).toLowerCase() === ".csv";
+    let recipients;
     try {
-
-        if (!req.file) {
-
-            return res.status(400).json({
-
-                message: "No file uploaded."
-
-            });
-
-        }
-
-        // Parse CSV
-        const recipients = await parseCSV(req.file.path);
-
-        // Validate emails
-        const {
-
-            validRecipients,
-
-            invalidRecipients
-
-        } = validateEmails(recipients);
-
-        return res.status(200).json({
-
-            message: "CSV processed successfully.",
-
-            totalRows: recipients.length,
-
-            validCount: validRecipients.length,
-
-            invalidCount: invalidRecipients.length,
-
-            validRecipients,
-
-            invalidRecipients
-
-        });
-
+        recipients = await (isCSV ? parseCSV : parseExcel)(req.file.buffer);
+    } catch {
+        return res.status(400).json({ message: "Could not read that file." });
     }
+    const { validRecipients, invalidRecipients, duplicateRecipients } = validateEmails(recipients);
 
-    catch (error) {
-
-        console.log(error);
-
-        return res.status(500).json({
-
-            message: error.message
-
-        });
-
-    }
-
+    res.json({
+        message: "File processed successfully.",
+        totalRows: recipients.length,
+        validCount: validRecipients.length,
+        invalidCount: invalidRecipients.length,
+        duplicateCount: duplicateRecipients.length,
+        validRecipients,
+        invalidRecipients
+    });
 };
+
 const sendCampaign = async (req, res) => {
+    // Claiming it in one step stops a double click sending everything twice.
+    const campaign = await Campaign.findOneAndUpdate(
+        { _id: req.params.campaignId, userId: req.user._id, status: "Draft" },
+        { status: "Sending" }
+    );
+    if (!campaign) {
+        const exists = await ownCampaign(req, req.params.campaignId);
+        return exists
+            ? res.status(409).json({ message: "This campaign was already sent." })
+            : res.status(404).json({ message: "Campaign not found." });
+    }
 
-    try {
-
-        const campaign = await Campaign.findById(
-            req.params.campaignId
-        );
-
-        if (!campaign) {
-
-            return res.status(404).json({
-
-                message: "Campaign not found."
-
-            });
-
-        }
-
-        const recipients = await Recipient.find({
-
-            campaignId: campaign._id
-
-        });
-
-        let success = 0;
-
-        for (const recipient of recipients) {
-
-            const personalizedHTML =
-                campaign.htmlContent.replace(
-                    /{{name}}/g,
-                    recipient.name
-                );
-
+    const recipients = await Recipient.find({ campaignId: campaign._id, status: "Pending" });
+    let sent = 0;
+    let failed = 0;
+    for (const recipient of recipients) {
+        try {
             const response = await sendEmail({
-
-    to: recipient.email,
-
-    name: recipient.name,
-
-    subject: campaign.subject,
-
-    html: personalizedHTML
-
-});
-console.log("BREVO RESPONSE:");
-console.log(response);
-await Recipient.findByIdAndUpdate(
-
-    recipient._id,
-
-    {
-
-        messageId:
-            response.messageId ||
-            response.message_id ||
-            null,
-
-        status: "Sent"
-
-    }
-
-);
-
-success++;
-
+                to: recipient.email,
+                name: recipient.name,
+                subject: campaign.subject,
+                html: personalise(campaign.htmlContent, recipient)
+            });
+            await Recipient.updateOne(
+                { _id: recipient._id },
+                { messageId: response.messageId ?? null, status: "Sent" }
+            );
+            sent++;
+        } catch {
+            failed++;
         }
-        await Campaign.findByIdAndUpdate(
-
-    campaign._id,
-
-    {
-
-        status: "Sent"
-
     }
 
-);
-
-        res.json({
-
-            message: "Campaign sent successfully.",
-
-            sent: success
-
+    // Anyone who failed is still Pending, so Send can be pressed again for them.
+    await Campaign.updateOne({ _id: campaign._id }, { status: failed ? "Draft" : "Sent" });
+    if (failed) {
+        return res.status(502).json({
+            message: `Sent ${sent}, failed ${failed}. Press Send again to retry the failed ones.`,
+            sent, failed
         });
-
     }
-
-    catch (error) {
-
-        console.log(error);
-
-        res.status(500).json({
-
-            message: error.message
-
-        });
-
-    }
-
+    res.json({ message: "Campaign sent successfully.", sent });
 };
+
 const getCampaigns = async (req, res) => {
-
-    try {
-
-        const campaigns = await Campaign.find({
-
-            userId: req.params.userId
-
-        }).sort({
-
-            createdAt: -1
-
-        });
-
-        res.json(campaigns);
-
-    }
-
-    catch (error) {
-
-        console.log(error);
-
-        res.status(500).json({
-
-            message: error.message
-
-        });
-
-    }
-
+    res.json(await Campaign.find({ userId: req.user._id }).sort({ createdAt: -1 }));
 };
+
+const percent = (part, whole) => (whole ? ((part / whole) * 100).toFixed(2) : 0);
 
 const getCampaignAnalytics = async (req, res) => {
+    const campaign = await ownCampaign(req, req.params.id);
+    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
 
-    try {
-
-        const campaign = await Campaign.findById(req.params.id);
-
-        if (!campaign) {
-
-            return res.status(404).json({
-
-                message: "Campaign not found"
-
-            });
-
-        }
-
-        const openRate =
-            campaign.delivered === 0
-                ? 0
-                : ((campaign.opened / campaign.delivered) * 100).toFixed(2);
-
-        const clickRate =
-            campaign.opened === 0
-                ? 0
-                : ((campaign.clicked / campaign.opened) * 100).toFixed(2);
-
-        res.json({
-
-            campaignName: campaign.campaignName,
-
-            subject: campaign.subject,
-
-            htmlContent: campaign.htmlContent,
-
-            createdAt: campaign.createdAt,
-
-            status: campaign.status,
-
-            totalRecipients: campaign.totalRecipients,
-
-            delivered: campaign.delivered,
-
-            opened: campaign.opened,
-
-            clicked: campaign.clicked,
-
-            bounced: campaign.bounced,
-
-            openRate,
-
-            clickRate
-
-        });
-
-    }
-
-    catch (error) {
-
-        console.log(error);
-
-        res.status(500).json({
-
-            message: error.message
-
-        });
-
-    }
-
+    const { campaignName, subject, htmlContent, createdAt, status, totalRecipients,
+        delivered, opened, clicked, bounced } = campaign;
+    res.json({
+        campaignName, subject, htmlContent, createdAt, status, totalRecipients,
+        delivered, opened, clicked, bounced,
+        openRate: percent(opened, delivered),
+        clickRate: percent(clicked, opened)
+    });
 };
 
 const deleteCampaign = async (req, res) => {
-
-    try {
-
-        await Campaign.findByIdAndDelete(req.params.id);
-
-        res.json({
-            message: "Campaign deleted"
-        });
-
-    } catch (err) {
-
-        res.status(500).json({
-            message: "Failed to delete campaign"
-        });
-
-    }
-
+    const campaign = await ownCampaign(req, req.params.id);
+    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+    await Recipient.deleteMany({ campaignId: campaign._id });
+    await campaign.deleteOne();
+    res.json({ message: "Campaign deleted" });
 };
+
 module.exports = {
-
-    createCampaign,
-
-    uploadRecipients,
-    sendCampaign,
-    getCampaigns,
-    getCampaignAnalytics,
-    deleteCampaign
-
+    createCampaign, uploadRecipients, sendCampaign,
+    getCampaigns, getCampaignAnalytics, deleteCampaign
 };

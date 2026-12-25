@@ -27,7 +27,7 @@ const campaignSchema = new mongoose.Schema({
 
     status: {
         type: String,
-        enum: ["Draft", "Scheduled", "Sending", "Completed"],
+        enum: ["Draft", "Scheduled", "Sending", "Completed", "Sent"],
         default: "Draft"
     },
 

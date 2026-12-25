@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
+import api from "../services/api";
 import AnalyticsChart from "../Components/Campaign/AnalyticsChart";
 
 function CampaignAnalytics() {
@@ -15,9 +15,9 @@ function CampaignAnalytics() {
 
             try {
 
-                const response = await axios.get(
+                const response = await api.get(
 
-                    `http://localhost:5000/campaign/analytics/${id}`
+                    `/campaign/analytics/${id}`
 
                 );
 
@@ -154,20 +154,6 @@ function CampaignAnalytics() {
 
         <div className="mt-10">
     <AnalyticsChart analytics={analytics}/>
-{/* </div> */}
-
-    <h2 className="text-2xl font-semibold mb-4">
-
-        Campaign Performance
-
-    </h2>
-
-    <p className="text-slate-400">
-
-        Pie Chart Coming Next...
-
-    </p>
-
 </div>
 
         {/* Email Preview */}
@@ -186,11 +172,11 @@ function CampaignAnalytics() {
 
             </h3>
 
-            <div
-                className="mt-6 rounded-lg bg-slate-800 p-6"
-                dangerouslySetInnerHTML={{
-                    __html: analytics.htmlContent
-                }}
+            <iframe
+                title="Email preview"
+                sandbox=""
+                srcDoc={analytics.htmlContent}
+                className="mt-6 h-96 w-full rounded-lg bg-white"
             />
 
         </div>

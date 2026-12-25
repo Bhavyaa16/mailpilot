@@ -1,28 +1,15 @@
 import { useEffect } from "react";
+import api from "./services/api";
 
 function GoogleSuccess() {
 
     useEffect(() => {
-
-        const params =
-            new URLSearchParams(
-                window.location.search
-            );
-
-        const user =
-            JSON.parse(
-                decodeURIComponent(
-                    params.get("user")
-                )
-            );
-
-        localStorage.setItem(
-            "user",
-            JSON.stringify(user)
-        );
-
-        window.location.href = "/dashboard";
-
+        api.get("/current-user")
+            .then(({ data }) => {
+                localStorage.setItem("user", JSON.stringify(data));
+                window.location.href = "/dashboard";
+            })
+            .catch(() => { window.location.href = "/signin?error=google"; });
     }, []);
 
     return (

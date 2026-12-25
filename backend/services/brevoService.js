@@ -35,12 +35,7 @@ const sendEmail = async ({ to, name, subject, html }) => {
 
     catch (error) {
 
-    console.log("========== BREVO ERROR ==========");
-    console.log(error.response?.status);
-    console.log(error.response?.data);
-    console.log(error.message);
-    console.log(error);
-    console.log("================================");
+    console.error("Brevo send failed:", error.message);
 
     throw error;
 

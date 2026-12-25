@@ -1,35 +1,15 @@
-const fs = require("fs");
+const { Readable } = require("stream");
 const csv = require("csv-parser");
+const toRecipient = require("./toRecipient");
 
-function parseCSV(filePath) {
+module.exports = function parseCSV(buffer) {
     return new Promise((resolve, reject) => {
-
         const recipients = [];
-
-        fs.createReadStream(filePath)
+        // Excel adds an invisible mark to the start of CSV files; drop it.
+        Readable.from([buffer.toString("utf8").replace(/^\uFEFF/, "")])
             .pipe(csv())
-            .on("data", (row) => {
-
-                const cleanedRow = {};
-
-                Object.keys(row).forEach((key) => {
-                    cleanedRow[key.trim()] = row[key];
-                });
-
-                recipients.push({
-                    name: cleanedRow["Name"]?.trim(),
-                    email: cleanedRow["Email"]?.trim().toLowerCase()
-                });
-
-            })
-            .on("end", () => {
-                resolve(recipients);
-            })
-            .on("error", (error) => {
-                reject(error);
-            });
-
+            .on("data", (row) => recipients.push(toRecipient(row)))
+            .on("end", () => resolve(recipients))
+            .on("error", reject);
     });
-}
-
-module.exports = parseCSV;
+};

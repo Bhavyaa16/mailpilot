@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
     PieChart,
     Pie,
@@ -5,166 +6,86 @@ import {
     Legend,
     Cell
 } from "recharts";
-import { useEffect, useState } from "react";
-import axios from "axios";
+import api, { API_URL, deleteAccount, logout } from "./services/api";
 
-
-function Dashboard() {
-
-    const [user, setUser] = useState(
-        JSON.parse(
-            localStorage.getItem("user")
-        )
-    );    
-    const [emailCount, setEmailCount] =useState(10);
-    const [stats, setStats] = useState(null);
-    const [classifiedEmails, setClassifiedEmails] = useState([]);
-
-    const data =
-    stats?.categories
-        ? Object.entries(
-              stats.categories
-          ).map(
-              ([name, value]) => ({
-                  name,
-                  value
-              })
-          )
-        : [];
-    
-    useEffect(() => {
-
-    const fetchStats = async () => {
-
-        const user =
-            JSON.parse(
-                localStorage.getItem("user")
-            );
-
-        const response =
-            await axios.get(
-                `http://localhost:5000/stats/${user.email}`
-            );
-
-        setStats(response.data);
-    };
-
-    fetchStats();
-
-}, []);
-    const handleDelete = async () => {
-
-    const confirmDelete = window.confirm(
-        "Are you sure you want to delete your account?"
-    );
-
-    if (!confirmDelete) {
-        return;
-    }
-
-    try {
-
-        await axios.delete(
-            "http://localhost:5000/delete-user",
-            {
-                data: {
-                    email: user.email
-                },
-                withCredentials: true
-            }
-        );
-
-        localStorage.removeItem("user");
-
-        alert("Account Deleted");
-
-        window.location.href = "/signup";
-
-    } catch (error) {
-
-        alert(
-            error.response?.data?.message ||
-            "Something went wrong"
-        );
-
-    }
-
-};
-
-    useEffect(() => {
-
-        axios.get(
-            "http://localhost:5000/current-user",
-            {
-                withCredentials: true
-            }
-        )
-        .then((response) => {
-
-            console.log(response.data);
-
-            setUser(response.data);
-
-        })
-        .catch((error) => {
-
-            console.log(error);
-
-        });
-
-    }, []);
-
-    const handleLogout = () => {
-
-    console.log("DASHBOARD LOGOUT CLICKED");
-
-    localStorage.removeItem("user");
-
-    window.location.href = "/signin";
-
-};
-    const refreshStats = async () => {
-
-        try {
-            console.log("Selected count:", emailCount);
-            const storedUser = JSON.parse(
-                localStorage.getItem("user")
-            );
-
-            const classifyResponse = await axios.get(
-                `http://localhost:5000/classify-emails/${emailCount}`,
-                {
-                    withCredentials: true
-                }
-            );
-
-            setClassifiedEmails(classifyResponse.data.emails);
-
-            setStats({
-                categories: classifyResponse.data.counts,
-                emailsAnalysed: emailCount,
-                updatedAt: new Date()
-            });
-
-            alert("Stats Updated!");
-            console.log(classifyResponse.data);
-
-        } catch (error) {
-            console.log(error);
-            alert("Failed to update stats");
-        }
-    };
-    
-    console.log(data);
-    // console.log(stats.categories);
-    const CATEGORY_COLORS = {
+const CATEGORY_COLORS = {
     updates: "#F59E0B",
     promotions: "#3B82F6",
     verify_code: "#06B6D4",
     forum: "#8B5CF6",
     social_media: "#10B981",
-    spam: "#EF4444"
+    spam: "#EF4444",
+    personal: "#EC4899",
+    job: "#84CC16"
 };
+
+function Dashboard() {
+
+    const [user, setUser] = useState(null);
+    const [emailCount, setEmailCount] = useState(10);
+    const [stats, setStats] = useState(null);
+    const [scan, setScan] = useState({ status: "idle" });
+    const [category, setCategory] = useState("");
+    const [page, setPage] = useState(1);
+    const [list, setList] = useState({ emails: [], total: 0, pages: 0 });
+    const [loaded, setLoaded] = useState(false);
+
+    const scanning = scan.status === "running";
+    const data = Object.entries(stats?.categories ?? {})
+        .map(([name, value]) => ({ name, value }));
+
+    useEffect(() => {
+        Promise.all([api.get("/current-user"), api.get("/stats"), api.get("/emails/scan")])
+            .then(([me, saved, running]) => {
+                localStorage.setItem("user", JSON.stringify(me.data));
+                setUser(me.data);
+                setStats(saved.data);
+                setScan(running.data);
+            })
+            .catch(console.error)
+            .finally(() => setLoaded(true));
+    }, []);
+
+    // Reload the list when the filter, page or number of finished emails changes.
+    useEffect(() => {
+        let current = true; // ignore a slow reply once the choice has changed
+        api.get("/emails", { params: { category, page } })
+            .then(({ data }) => { if (current) setList(data); })
+            .catch(console.error);
+        return () => { current = false; };
+    }, [category, page, scan.done, scan.status]);
+
+    // While a scan runs, ask for its progress every second.
+    useEffect(() => {
+        if (!scanning) return;
+        const timer = setInterval(async () => {
+            try {
+                const { data } = await api.get("/emails/scan");
+                if (data.status === "done") setStats((await api.get("/stats")).data);
+                setScan(data);
+            } catch (error) {
+                console.error(error);
+            }
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [scanning]);
+
+    const startScan = async () => {
+        try {
+            setScan((await api.post("/emails/scan", { count: emailCount })).data);
+        } catch (error) {
+            setScan({
+                status: "failed",
+                message: error.response?.data?.message || "Could not reach the server."
+            });
+        }
+    };
+
+    const chooseCategory = (name) => {
+        setCategory(name);
+        setPage(1);
+    };
+
     return (
         <div className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
             <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -176,10 +97,10 @@ function Dashboard() {
                             <p className="mt-1 text-sm text-slate-400">Email: {user?.email}</p>
                         </div>
                         <div className="flex flex-wrap gap-3">
-                            <button onClick={handleLogout} className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium transition hover:bg-slate-700">
+                            <button onClick={logout} className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium transition hover:bg-slate-700">
                                 Logout
                             </button>
-                            <button onClick={handleDelete} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium transition hover:bg-rose-500">
+                            <button onClick={deleteAccount} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium transition hover:bg-rose-500">
                                 Delete Account
                             </button>
                         </div>
@@ -188,29 +109,40 @@ function Dashboard() {
 
                 <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
                     <div className="flex flex-wrap gap-3">
-                        <button onClick={() => setEmailCount(10)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === 10 ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-                            10 Emails
-                        </button>
-                        <button onClick={() => setEmailCount(50)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === 50 ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-                            50 Emails
-                        </button>
-                        <button onClick={() => setEmailCount(100)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === 100 ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-                            100 Emails
-                        </button>
-                        <button onClick={() => setEmailCount(500)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === 500 ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-                            500 Emails
-                        </button>
-                        <button onClick={() => setEmailCount(1000)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === 1000 ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-                            1000 Emails
-                        </button>
-                        <button onClick={refreshStats} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium transition hover:bg-emerald-500">
-                            Refresh
+                        {[10, 50, 100, 500, 1000].map((count) => (
+                            <button key={count} onClick={() => setEmailCount(count)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${emailCount === count ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
+                                {count} Emails
+                            </button>
+                        ))}
+                        <button onClick={startScan} disabled={scanning} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
+                            {scanning ? "Scanning..." : "Scan"}
                         </button>
                     </div>
+                    {scanning && (
+                        <div className="mt-5">
+                            <progress value={scan.done} max={scan.total || 1} className="h-2 w-full accent-emerald-500" />
+                            <p className="mt-2 text-sm text-slate-400">
+                                {scan.done} of {scan.total} emails. Gmail allows about 300 new emails a minute.
+                            </p>
+                        </div>
+                    )}
+                    {scan.status === "done" && (
+                        <p className="mt-4 text-sm text-emerald-400">
+                            Scanned {scan.total} emails in {scan.seconds} seconds ({scan.fetched} new).
+                        </p>
+                    )}
+                    {scan.status === "failed" && (
+                        <p className="mt-4 text-sm text-rose-400">
+                            {scan.message}{" "}
+                            {scan.code === "GOOGLE_RECONNECT" && (
+                                <a href={`${API_URL}/auth/google`} className="underline">Sign in with Google</a>
+                            )}
+                        </p>
+                    )}
                 </section>
 
                 <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
-                    {!stats && <h3 className="text-lg text-slate-300">Loading Gmail Stats...</h3>}
+                    {!stats && <h3 className="text-lg text-slate-300">{loaded ? "No scan yet. Choose how many emails and press Scan." : "Loading Gmail Stats..."}</h3>}
                     {stats && (
                         <div className="space-y-3">
                             <h3 className="text-lg font-medium text-slate-200">Emails Analysed: {stats.emailsAnalysed}</h3>
@@ -255,16 +187,29 @@ function Dashboard() {
                 </section>
 
                 <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
-                    <h2 className="mb-4 text-xl font-semibold">Classified Emails</h2>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="text-xl font-semibold">Classified Emails ({list.total})</h2>
+                        <select aria-label="Category" value={category} onChange={(e) => chooseCategory(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm">
+                            <option value="">All categories</option>
+                            {Object.keys(CATEGORY_COLORS).map((name) => <option key={name}>{name}</option>)}
+                        </select>
+                    </div>
                     <div className="space-y-3">
-                        {classifiedEmails.map((email, index) => (
-                            <div key={index} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                        {list.emails.map((email) => (
+                            <div key={email._id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                                 <h4 className="font-semibold text-white">{email.subject}</h4>
                                 <p className="mt-2 text-sm text-slate-400">{email.snippet}</p>
                                 <p className="mt-3 text-sm font-medium text-emerald-400">Category: {email.category}</p>
                             </div>
                         ))}
                     </div>
+                    {list.pages > 1 && (
+                        <div className="mt-5 flex items-center justify-center gap-4 text-sm">
+                            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg bg-slate-800 px-4 py-2 disabled:opacity-50">Previous</button>
+                            <span>Page {page} of {list.pages}</span>
+                            <button disabled={page >= list.pages} onClick={() => setPage(page + 1)} className="rounded-lg bg-slate-800 px-4 py-2 disabled:opacity-50">Next</button>
+                        </div>
+                    )}
                 </section>
             </div>
         </div>

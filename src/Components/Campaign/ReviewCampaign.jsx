@@ -29,8 +29,6 @@ function ReviewCampaign({
 
             setLoading(true);
 
-            const user = JSON.parse(localStorage.getItem("user"));
-
 const payload = {
 
     campaignName,
@@ -39,9 +37,7 @@ const payload = {
 
     htmlContent,
 
-    recipients,
-
-    userId: user._id
+    recipients
 
 };
 
@@ -57,7 +53,7 @@ const payload = {
 
             console.log(error);
 
-            alert("Failed to create campaign.");
+            alert(error.response?.data?.message || "Failed to create campaign.");
 
         }
 

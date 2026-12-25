@@ -1,57 +1,43 @@
 const passport = require("passport");
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
+const env = require("./env");
+const { encrypt } = require("../lib/crypto");
 const User = require("../models/User");
+const RefreshToken = require("../models/RefreshToken");
 
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL: "http://localhost:5000/auth/google/callback"
-    },
-    async (accessToken, refreshToken, profile, done) => {
-  try {
-
-    console.log("Access Token:", accessToken);
-
-    let user = await User.findOne({
-      email: profile.emails[0].value
-    });
+async function upsertGoogleUser({ accessToken, refreshToken, profile }) {
+    const email = profile.emails[0].value.toLowerCase();
+    let user = await User.findOne({ email });
 
     if (!user) {
-
-      user = await User.create({
-        name: profile.displayName,
-        email: profile.emails[0].value,
-        googleId: profile.id,
-        accessToken: accessToken
-      });
-
-    } else {
-
-      user.accessToken = accessToken;
-      user.refreshToken = refreshToken;
-
-      await user.save();
-
+        user = new User({ email, name: profile.displayName });
+    } else if (!user.googleId && user.password) {
+        // Password sign-up never proved who owns this address, but Google just
+        // did. Drop the old password and logins so nobody else keeps access.
+        user.password = undefined;
+        await RefreshToken.deleteMany({ userId: user._id });
     }
 
-    return done(null, user);
-
-  } catch (error) {
-
-    return done(error, null);
-
-  }
+    user.googleId = profile.id;
+    user.accessToken = encrypt(accessToken);
+    // Google does not send a refresh token every time; keep the one we have.
+    if (refreshToken) user.refreshToken = encrypt(refreshToken);
+    return user.save();
 }
-  )
-);
 
-passport.serializeUser((user, done) => {
-  done(null, user.id);
-});
+passport.use(new GoogleStrategy(
+    {
+        clientID: env.googleClientId,
+        clientSecret: env.googleClientSecret,
+        callbackURL: `${env.backendUrl}/auth/google/callback`
+    },
+    async (accessToken, refreshToken, profile, done) => {
+        try {
+            done(null, await upsertGoogleUser({ accessToken, refreshToken, profile }));
+        } catch (error) {
+            done(error);
+        }
+    }
+));
 
-passport.deserializeUser(async (id, done) => {
-  const user = await User.findById(id);
-  done(null, user);
-});
+module.exports = { upsertGoogleUser };

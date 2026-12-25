@@ -1,26 +1,9 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import { deleteAccount, logout } from "../services/api";
 
 function Sidebar() {
 
-    const navigate = useNavigate();
-
     const user = JSON.parse(localStorage.getItem("user"));
-
-    const handleLogout = () => {
-
-    console.log("SIDEBAR LOGOUT CLICKED");
-
-    localStorage.removeItem("user");
-
-    navigate("/signin");
-
-};
-
-    const handleDelete = () => {
-
-        alert("Delete Account Later");
-
-    };
 
     return (
 
@@ -86,14 +69,14 @@ function Sidebar() {
                 </p>
 
                 <button
-                    onClick={handleDelete}
+                    onClick={deleteAccount}
                     className="mb-3 w-full rounded-lg bg-red-600 py-2 text-white hover:bg-red-500"
                 >
                     Delete Account
                 </button>
 
                 <button
-                    onClick={handleLogout}
+                    onClick={logout}
                     className="w-full rounded-lg bg-blue-600 py-2 text-white hover:bg-blue-500"
                 >
                     Logout

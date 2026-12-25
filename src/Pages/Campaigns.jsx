@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../services/api";
 function Campaigns() {
     const navigate = useNavigate();
     const [campaigns, setCampaigns] = useState([]);
@@ -8,15 +8,17 @@ function Campaigns() {
 
     try {
 
-        const response = await axios.post(
+        const response = await api.post(
 
-            `http://localhost:5000/campaign/send/${campaignId}`
+            `/campaign/send/${campaignId}`
 
         );
 
-        alert(response.data.message);
+        setCampaigns((list) => list.map((c) =>
+            c._id === campaignId ? { ...c, status: "Sent" } : c
+        ));
 
-        console.log(response.data);
+        alert(response.data.message);
 
     }
 
@@ -24,7 +26,7 @@ function Campaigns() {
 
         console.log(error);
 
-        alert("Failed to send campaign");
+        alert(error.response?.data?.message || "Failed to send campaign");
 
     }
 
@@ -35,13 +37,9 @@ function Campaigns() {
 
         try {
 
-            const user = JSON.parse(
-                localStorage.getItem("user")
-            );
+            const response = await api.get(
 
-            const response = await axios.get(
-
-                `http://localhost:5000/campaign/list/${user._id}`
+                "/campaign/list"
 
             );
 
@@ -70,8 +68,8 @@ function Campaigns() {
 
     try {
 
-        await axios.delete(
-            `http://localhost:5000/campaign/delete/${campaignId}`
+        await api.delete(
+            `/campaign/delete/${campaignId}`
         );
 
         setCampaigns(
@@ -126,7 +124,8 @@ function Campaigns() {
                                 <div className="flex gap-3">
 
     <button
-        className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-500"
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={campaign.status !== "Draft"}
         onClick={() => handleSend(campaign._id)}
     >
         Send

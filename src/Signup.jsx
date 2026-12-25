@@ -1,5 +1,5 @@
 import { useState } from "react";
-import axios from "axios";
+import api, { API_URL } from "./services/api";
 
 
 function Signup(){
@@ -16,7 +16,6 @@ function Signup(){
         setPass(e.target.value);
     }
     const handleSignup= async ()=>{
-        console.log("Button clicked");
         if(!name||!email||!pass){
             alert("Please fill all the fields");
             return;
@@ -31,17 +30,19 @@ function Signup(){
         }
         
         try {
-            const response=await axios.post("http://localhost:5000/register",
+            const response=await api.post("/register",
                 {
                     name,email,pass
                 }
 
             )
-            console.log(response.data);
+            localStorage.setItem("user", JSON.stringify(response.data.user));
+            window.location.href = "/dashboard";
+            return;
             
         } catch (error) {
             alert(
-                error.response.data.message
+                error.response?.data?.message || "Could not reach the server."
             );
             
         }
@@ -58,7 +59,7 @@ function Signup(){
 
                 <button
                     onClick={() => {
-                        window.location.href ="http://localhost:5000/auth/google";
+                        window.location.href =`${API_URL}/auth/google`;
                     }}
                     className="mt-6 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium transition hover:bg-slate-700"
                 >

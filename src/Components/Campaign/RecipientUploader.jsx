@@ -22,7 +22,7 @@ function RecipientUploader({
 
         if (!selectedFile) {
 
-            alert("Please select a CSV file.");
+            alert("Please select a CSV or Excel file.");
 
             return;
 
@@ -46,7 +46,7 @@ function RecipientUploader({
 
             console.log(error);
 
-            alert("Upload failed.");
+            alert(error.response?.data?.message || "Upload failed.");
 
         }
 
@@ -118,7 +118,7 @@ function RecipientUploader({
 
                     :
 
-                    "Upload CSV"
+                    "Upload File"
 
                 }
 

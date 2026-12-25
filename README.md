@@ -1,16 +1,46 @@
-# React + Vite
+# MailPilot
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Sorts your Gmail into categories with a machine learning model, shows the results on a dashboard, and sends simple email campaigns.
 
-Currently, two official plugins are available:
+| Part | Built with | Port |
+| --- | --- | --- |
+| Frontend | React, Vite, Tailwind CSS | 5173 |
+| Backend | Node.js, Express, MongoDB | 5000 |
+| ML service | Python, Flask, scikit-learn | 8000 |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## How it works
 
-## React Compiler
+- **Login:** short-lived access and rotating refresh tokens in `httpOnly` cookies. Refresh tokens are stored only as hashes.
+- **Gmail:** read-only access. Google tokens are encrypted (AES-256-GCM) and never sent to the browser.
+- **Scanning:** runs in the background with live progress. It stays within Google's limit of about 300 emails a minute, and saved emails are never downloaded twice.
+- **Classifying:** a logistic regression model labels emails in batches. If the model changes, saved emails are re-classified without going back to Gmail.
+- **Campaigns:** upload CSV or Excel recipients, send through Brevo, and track opens and clicks with a webhook.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Set up
 
-## Expanding the ESLint configuration
+You need Node.js 22, Python 3.13, a MongoDB database, a Google OAuth client with the Gmail API enabled, and a Brevo key for campaigns.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm install
+cd backend
+npm install
+cp .env.example .env    # then fill it in
+cd ../GmailClassifierML
+python -m venv venv
+venv\Scripts\pip install -r requirements.txt
+```
+
+In Google Cloud, add `http://localhost:5000/auth/google/callback` as an authorised redirect URI.
+
+On Windows, run `start-all.bat` to start everything, then open http://localhost:5173.
+
+For campaign tracking, set the Brevo webhook to `https://<your-ngrok-domain>/brevo-webhook?token=<BREVO_WEBHOOK_TOKEN>`.
+
+## Tests
+
+```bash
+cd backend
+npm test
+```
+
+Tests use a temporary database and never contact Google or Brevo. The first run downloads MongoDB.
