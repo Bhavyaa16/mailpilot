@@ -1,7 +1,11 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import GuidePanel from "./GuidePanel";
 import { deleteAccount, logout } from "../services/api";
 
 function Sidebar() {
+
+    const [guideOpen, setGuideOpen] = useState(false);
 
     const user = JSON.parse(localStorage.getItem("user"));
 
@@ -48,7 +52,17 @@ function Sidebar() {
                         Create Campaign
                     </NavLink>
 
+                    <button
+                        onClick={() => setGuideOpen(true)}
+                        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-slate-300 hover:bg-slate-800"
+                    >
+                        <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-xs font-semibold">?</span>
+                        Guide
+                    </button>
+
                 </nav>
+
+                {guideOpen && <GuidePanel onClose={() => setGuideOpen(false)} />}
 
             </div>
 

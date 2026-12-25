@@ -1,15 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
 import api from "../services/api";
+import EmailBody from "./EmailBody";
 
 const PAGE_SIZE = 10;
 const label = (name) => name.replace("_", " ");
-
-// 1 … 4 5 6 … 100
-function pageNumbers(page, pages) {
-    const shown = [1, page - 1, page, page + 1, pages].filter((n) => n >= 1 && n <= pages);
-    const unique = [...new Set(shown)];
-    return unique.flatMap((n, i) => (i && n - unique[i - 1] > 1 ? [`gap${n}`, n] : [n]));
-}
 
 function EmailTable({ colors, counts, reloadKey, onCorrected }) {
     const names = Object.keys(colors);
@@ -41,6 +35,10 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
         setOpenId(null);
         setFixing(null);
     };
+    const jump = (event) => {
+        event.preventDefault();
+        goTo(Number(new FormData(event.target).get("page")));
+    };
     const pick = (next) => {
         setPicked(next);
         goTo(1);
@@ -67,7 +65,20 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
 
     return (
         <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-black/20">
-            <h2 className="mb-4 text-xl font-semibold">Classified Emails ({list.total})</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">Classified Emails ({list.total})</h2>
+                {list.pages > 1 && (
+                    <nav aria-label="Pages" className="flex flex-wrap items-center gap-2 text-sm">
+                        <button disabled={page <= 1} onClick={() => goTo(page - 1)} aria-label="Previous page" title="Previous page" className={pageButton}>←</button>
+                        <form onSubmit={jump} className="flex items-center gap-2 px-1 text-slate-300">
+                        Page
+                        <input key={page} name="page" type="number" min={1} max={list.pages} required defaultValue={page} aria-label="Page number" title="Type a page number and press Enter" className="w-20 rounded-lg border border-slate-700 bg-slate-800 px-2 py-2 text-center text-white" />
+                        of {list.pages}
+                    </form>
+                        <button disabled={page >= list.pages} onClick={() => goTo(page + 1)} aria-label="Next page" title="Next page" className={pageButton}>→</button>
+                    </nav>
+                )}
+            </div>
             {error && <p role="alert" className="mb-3 text-sm text-rose-400">{error}</p>}
 
             <div className="overflow-x-auto rounded-xl border border-slate-800">
@@ -130,7 +141,7 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                                     <tr className="bg-slate-950/60">
                                         <td colSpan={4} className="space-y-2 px-4 py-3 text-slate-300">
                                             <p className="break-words text-slate-400">From: {email.from}</p>
-                                            <p className="break-words">{email.snippet}</p>
+                                            <EmailBody id={email._id} snippet={email.snippet} />
                                             {email.correctedAt && <p className="text-emerald-400">Category corrected by you</p>}
                                             {fixing === email._id ? (
                                                 <span className="flex items-center gap-3">
@@ -154,17 +165,6 @@ function EmailTable({ colors, counts, reloadKey, onCorrected }) {
                     </tbody>
                 </table>
             </div>
-
-            {list.pages > 1 && (
-                <nav aria-label="Pages" className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm">
-                    <button disabled={page <= 1} onClick={() => goTo(page - 1)} className={pageButton}>Previous</button>
-                    {pageNumbers(page, list.pages).map((n) => (typeof n === "string"
-                        ? <span key={n} className="px-1 text-slate-500">…</span>
-                        : <button key={n} onClick={() => goTo(n)} aria-current={n === page ? "page" : undefined} className={n === page ? "min-w-9 rounded-lg bg-blue-600 px-3 py-2" : pageButton}>{n}</button>
-                    ))}
-                    <button disabled={page >= list.pages} onClick={() => goTo(page + 1)} className={pageButton}>Next</button>
-                </nav>
-            )}
         </section>
     );
 }

@@ -3,6 +3,7 @@ const requireAuth = require("../middleware/requireAuth");
 const Email = require("../models/Email");
 const EmailStats = require("../models/EmailStats");
 const CATEGORIES = require("../lib/categories");
+const gmailClient = require("../services/gmailClient");
 const { startScan, getScan } = require("../services/scanService");
 const refreshStats = require("../services/statsService");
 
@@ -44,6 +45,22 @@ router.get("/emails", requireAuth, async (req, res) => {
         Email.countDocuments(filter)
     ]);
     res.json({ emails, total, page, pages: Math.ceil(total / PAGE_SIZE) });
+});
+
+router.get("/emails/:id/body", requireAuth, async (req, res) => {
+    const email = await Email.findOne({ _id: req.params.id, userId: req.user._id }).select("gmailId").lean();
+    if (!email) return res.status(404).json({ message: "Email not found" });
+    try {
+        res.json(await gmailClient.getBody(gmailClient.gmailFor(req.user), req.user, email.gmailId));
+    } catch (error) {
+        if (error.code === "GOOGLE_RECONNECT") {
+            return res.status(409).json({ code: error.code, message: error.message });
+        }
+        const gone = (error.status ?? error.response?.status) === 404;
+        res.status(gone ? 404 : 502).json({
+            message: gone ? "This email is no longer in Gmail." : "Gmail did not answer. Please try again."
+        });
+    }
 });
 
 // "Wrong category?": the user's choice wins over the model from now on.

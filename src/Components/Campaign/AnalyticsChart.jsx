@@ -1,88 +1,37 @@
-import {
-    PieChart,
-    Pie,
-    Cell,
-    Tooltip,
-    ResponsiveContainer,
-    Legend
-} from "recharts";
+// Each bar is a share of all recipients. The groups overlap (an opened email was
+// also delivered), so a pie would count the same person more than once.
+const ROWS = [
+    ["Delivered", "delivered", "#338ced"],
+    ["Opened", "opened", "#338ced"],
+    ["Clicked", "clicked", "#338ced"],
+    ["Bounced", "bounced", "#eb6263"]
+];
 
 function AnalyticsChart({ analytics }) {
-
-    const data = [
-        {
-            name: "Opened",
-            value: analytics.opened
-        },
-        {
-            name: "Delivered",
-            value: analytics.delivered
-        },
-        {
-            name: "Clicked",
-            value: analytics.clicked
-        },
-        {
-            name: "Bounced",
-            value: analytics.bounced
-        }
-    ];
-
-    const COLORS = [
-        "#3B82F6",
-        "#22C55E",
-        "#EAB308",
-        "#EF4444"
-    ];
+    const total = analytics.totalRecipients;
 
     return (
-
-        <div className="bg-slate-900 rounded-xl p-6">
-
-            <h2 className="text-2xl font-semibold mb-6">
-
-                Campaign Performance
-
-            </h2>
-
-            <ResponsiveContainer
-                width="100%"
-                height={350}
-            >
-
-                <PieChart>
-
-                    <Pie
-                        data={data}
-                        dataKey="value"
-                        nameKey="name"
-                        outerRadius={120}
-                        label
-                    >
-
-                        {data.map((entry, index) => (
-
-                            <Cell
-                                key={index}
-                                fill={COLORS[index]}
-                            />
-
-                        ))}
-
-                    </Pie>
-
-                    <Tooltip />
-
-                    <Legend />
-
-                </PieChart>
-
-            </ResponsiveContainer>
-
+        <div className="rounded-xl bg-slate-900 p-6">
+            <h2 className="text-2xl font-semibold">Campaign Performance</h2>
+            <p className="mb-6 mt-1 text-sm text-slate-400">Out of {total} recipients</p>
+            <ul className="space-y-4">
+                {ROWS.map(([name, key, color]) => {
+                    const percent = total ? Math.round((analytics[key] / total) * 100) : 0;
+                    return (
+                        <li key={key} className="grid grid-cols-[5.5rem_1fr_6rem] items-center gap-3">
+                            <span className="text-slate-300">{name}</span>
+                            <span className="h-4 rounded-r bg-slate-800">
+                                <span className="block h-full rounded-r" style={{ width: `${Math.min(percent, 100)}%`, backgroundColor: color }} />
+                            </span>
+                            <span className="text-right tabular-nums">
+                                {analytics[key]} <span className="text-slate-400">({percent}%)</span>
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
         </div>
-
     );
-
 }
 
 export default AnalyticsChart;

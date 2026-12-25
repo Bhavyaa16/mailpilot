@@ -1,4 +1,4 @@
-const { listMessageIds, getMessage, gmailFor } = require("../services/gmailClient");
+const { listMessageIds, getMessage, getBody, gmailFor } = require("../services/gmailClient");
 
 const user = { _id: "u1" };
 const fake = (messages) => ({ users: { messages } });
@@ -36,4 +36,15 @@ test("a deleted email is skipped and an expired login asks to reconnect", async 
     await expect(getMessage(failing({ status: 400, response: { data: { error: "invalid_grant" } } }), user, "1"))
         .rejects.toMatchObject({ code: "GOOGLE_RECONNECT" });
     expect(() => gmailFor({ refreshToken: "old-plain-token" })).toThrow(/sign in with Google/i);
+});
+
+test("the full email is found inside nested parts, without attachments", async () => {
+    const part = (mimeType, text, filename = "") =>
+        ({ mimeType, filename, body: { data: Buffer.from(text).toString("base64url") } });
+    const get = async () => ({ data: { payload: { mimeType: "multipart/mixed", parts: [
+        part("text/plain", "attached file", "notes.txt"),
+        { mimeType: "multipart/alternative", parts: [part("text/plain", "Price ₹500"), part("text/html", "<b>₹500</b>")] }
+    ] } } });
+    expect(await getBody(fake({ get }), user, "1")).toEqual({ text: "Price ₹500", html: "<b>₹500</b>" });
+    expect(await getBody(fake({ get: async () => ({ data: {} }) }), user, "1")).toEqual({ text: "", html: "" });
 });

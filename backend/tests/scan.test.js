@@ -94,6 +94,22 @@ test("emails come ten to a page and can be filtered by several categories", asyn
     expect((await get("?category=")).total).toBe(0);
 });
 
+test("the full email is read from Gmail for its owner only, with clear errors", async () => {
+    const one = await login("one@example.com");
+    await scan(one, 1);
+    const url = `/emails/${(await Email.findOne())._id}/body`;
+    gmail.getBody.mockResolvedValue({ html: "<b>Hi</b>", text: "Hi" });
+    expect((await one.agent.get(url).expect(200)).body.html).toBe("<b>Hi</b>");
+    const two = await login("two@example.com");
+    await two.agent.get(url).expect(404);
+    await request(app).get(url).expect(401);
+    expect(gmail.getBody).toHaveBeenCalledTimes(1);
+    gmail.getBody.mockRejectedValue(Object.assign(new Error("Sign in again"), { code: "GOOGLE_RECONNECT" }));
+    expect((await one.agent.get(url).expect(409)).body.message).toBe("Sign in again");
+    gmail.getBody.mockRejectedValue(Object.assign(new Error("private detail"), { status: 400 }));
+    expect((await one.agent.get(url).expect(502)).body.message).not.toContain("private");
+});
+
 test("saved emails are private to their owner", async () => {
     const one = await login("one@example.com");
     await scan(one, 10);

@@ -6,7 +6,8 @@ const { RateLimiter, sleep } = require("./rateLimiter");
 
 // Google's published costs in quota units.
 const LIST_COST = 5;
-const GET_COST = 20; // metadata format; "full" costs 60
+const GET_COST = 20; // metadata format
+const GET_FULL_COST = 60;
 
 const limiters = new Map();
 function limiterFor(userId) {
@@ -103,4 +104,20 @@ async function getMessage(gmail, user, id) {
     };
 }
 
-module.exports = { gmailFor, listMessageIds, getMessage, ReconnectGoogleError };
+// The full text of one email. Returned to the reader and never saved.
+async function getBody(gmail, user, id) {
+    const { data } = await call(user, GET_FULL_COST, () =>
+        gmail.users.messages.get({ userId: "me", id, format: "full" }));
+    const found = { html: "", text: "" };
+    const visit = (part) => {
+        const kind = { "text/html": "html", "text/plain": "text" }[part?.mimeType];
+        if (kind && !part.filename && part.body?.data) {
+            found[kind] ||= Buffer.from(part.body.data, "base64url").toString("utf8");
+        }
+        part?.parts?.forEach(visit);
+    };
+    visit(data.payload);
+    return found;
+}
+
+module.exports = { gmailFor, listMessageIds, getMessage, getBody, ReconnectGoogleError };
