@@ -40,7 +40,7 @@ async function run(user, count, scan) {
     const ids = await gmailClient.listMessageIds(gmail, user, count);
 
     const saved = await Email.find({ userId: user._id, gmailId: { $in: ids } })
-        .select("gmailId subject snippet modelVersion -_id").lean();
+        .select("gmailId from subject snippet modelVersion -_id").lean();
     const savedIds = new Set(saved.map((e) => e.gmailId));
     const missing = ids.filter((id) => !savedIds.has(id));
     const outdated = saved.filter((e) => e.modelVersion !== version);

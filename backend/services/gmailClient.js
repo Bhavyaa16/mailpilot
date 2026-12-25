@@ -61,11 +61,12 @@ async function call(user, cost, fn) {
 }
 
 // Newest message ids. Gmail returns at most 500 per page, so keep paging.
-async function listMessageIds(gmail, user, count) {
+async function listMessageIds(gmail, user, count, filter = {}) {
     const ids = [];
     let pageToken;
     do {
         const { data } = await call(user, LIST_COST, () => gmail.users.messages.list({
+            ...filter,
             userId: "me",
             maxResults: Math.min(500, count - ids.length),
             pageToken

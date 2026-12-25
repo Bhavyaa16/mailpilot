@@ -1,0 +1,46 @@
+{
+  "emails": 998,
+  "senders": 85,
+  "unseen senders": {
+    "emails": 998,
+    "original": {
+      "agreement": 0.241,
+      "macro_f1": 0.139,
+      "original_6_categories": 0.252
+    },
+    "retrained": {
+      "agreement": 0.678,
+      "macro_f1": 0.407,
+      "original_6_categories": 0.696
+    },
+    "always promotions": {
+      "agreement": 0.35,
+      "macro_f1": 0.065,
+      "original_6_categories": 0.364
+    }
+  },
+  "newest emails": {
+    "emails": 198,
+    "original": {
+      "agreement": 0.273,
+      "macro_f1": 0.183,
+      "original_6_categories": 0.283
+    },
+    "retrained": {
+      "agreement": 0.889,
+      "macro_f1": 0.753,
+      "original_6_categories": 0.895
+    },
+    "always promotions": {
+      "agreement": 0.48,
+      "macro_f1": 0.108,
+      "original_6_categories": 0.497
+    }
+  },
+  "hand_written_checks": {
+    "total": 23,
+    "original": 9,
+    "retrained": 19
+  },
+  "trained_on": "2026-12-25"
+}
