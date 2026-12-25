@@ -8,7 +8,6 @@ const Recipient = require("../models/Recipient");
 const Campaign = require("../models/Campaign");
 const User = require("../models/User");
 const { whenFinished, recoverInterrupted } = require("../services/campaignSender");
-const { updateCampaignStats } = require("../services/campaignAnalytics");
 
 useDatabase();
 let sent;
@@ -156,17 +155,14 @@ test("after a restart, unfinished campaigns can continue without duplicates", as
     expect(sent.map((m) => m.to)).toEqual(["bo@example.com"]);
 });
 
-test("the old Brevo webhook needs its token and never moves a status backwards", async () => {
+test("campaigns sent before the move to Gmail keep their numbers", async () => {
     const agent = await login("c@example.com");
     const id = await create(agent);
-    await Recipient.updateOne({ email: "ann@example.com" }, { status: "Sent", messageId: "<1>" });
-    const hook = (event, token = "hook-secret") => request(app)
-        .post(`/brevo-webhook?token=${token}`).send({ event, "message-id": "<1>" });
-    await hook("delivered", "wrong").expect(401);
-    await hook("click").expect(200);
-    await hook("delivered").expect(200);
-    await updateCampaignStats(id);
-    expect((await agent.get(`/campaign/analytics/${id}`)).body).toMatchObject({ sent: 1, opened: 1, clicked: 1 });
+    await Campaign.updateOne({ _id: id }, { status: "Sent" });
+    await Recipient.updateOne({ email: "ann@example.com" }, { status: "Delivered" });
+    await Recipient.updateOne({ email: "bo@example.com" }, { status: "Bounced" });
+    expect((await agent.get(`/campaign/analytics/${id}`)).body)
+        .toMatchObject({ status: "Sent", sent: 1, opened: 0, failed: 1 });
 });
 
 test("CSV and Excel files both work", async () => {

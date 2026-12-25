@@ -21,7 +21,6 @@ module.exports = {
     sendDelayMs: Number(process.env.SEND_DELAY_MS ?? 1000),
     jwtSecret: required("JWT_SECRET"),
     encryptionKey: required("TOKEN_ENCRYPTION_KEY"),
-    brevoWebhookToken: required("BREVO_WEBHOOK_TOKEN"),
     googleClientId: required("GOOGLE_CLIENT_ID"),
     googleClientSecret: required("GOOGLE_CLIENT_SECRET")
 };
