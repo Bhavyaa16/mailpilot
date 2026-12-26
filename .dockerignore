@@ -1,0 +1,9 @@
+# Only what the frontend needs. Everything else, private files included, stays out.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!nginx.conf
+!public
+!src

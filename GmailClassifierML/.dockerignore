@@ -1,0 +1,6 @@
+# Only the code. The model folder is mounted when the service starts.
+*
+!requirements.txt
+!app.py
+!predict.py
+!features.py

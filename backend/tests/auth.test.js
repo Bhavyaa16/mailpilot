@@ -87,12 +87,12 @@ test("changes requested by another website are refused", async () => {
 
 test("Google tokens are encrypted, and tampering is detected", async () => {
     const user = await upsertGoogleUser({
-        accessToken: "ga", refreshToken: "gr",
+        accessToken: "ga", refreshToken: "google-refresh-token",
         profile: { id: "g1", displayName: "Asha", emails: [{ value: account.email }] }
     });
     const saved = await User.findById(user._id).lean();
-    expect(saved.refreshToken).not.toContain("gr");
-    expect(decrypt(saved.refreshToken)).toBe("gr");
+    expect(saved.refreshToken).not.toContain("google-refresh-token");
+    expect(decrypt(saved.refreshToken)).toBe("google-refresh-token");
     expect(decrypt("plain-old-token")).toBeNull();
     const bad = encrypt("secret").replace(/.{6}$/, "AAAAAA");
     expect(decrypt(bad)).toBeNull();

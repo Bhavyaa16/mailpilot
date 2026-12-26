@@ -42,7 +42,7 @@ A few details:
 
 ## Run it yourself
 
-You need Node.js 22, Python 3.13 and a MongoDB database (the free Atlas tier is enough).
+The easy way needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/). You use your own Google project and your own keys, so you don't need anything from me.
 
 **1. Set up Google**
 
@@ -52,33 +52,49 @@ In [Google Cloud Console](https://console.cloud.google.com/), create a project a
 - set up the OAuth consent screen and add your own Gmail as a test user
 - create an OAuth client of type "Web application" with the redirect URI `http://localhost:5000/auth/google/callback`
 
-**2. Install**
+**2. Fill in your settings**
 
-These commands are for Windows PowerShell, starting in the project folder:
+Copy `backend/.env.example` to `backend/.env`, then fill it in:
+
+| Setting | What to put there |
+| --- | --- |
+| `MONGO_URI` | your MongoDB connection string (the free Atlas tier is enough), or `mongodb://mongo:27017/mailpilot` to use a local database in Docker |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the OAuth client you made |
+| `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | two different random keys, each 64 characters of 0-9 and a-f; `.env.example` has a command that makes them |
+
+**3. Start**
+
+```bash
+docker compose up --build
+```
+
+If you chose the local database, use this instead:
+
+```bash
+docker compose --profile localdb up --build
+```
+
+Then open http://localhost:5173. The first build takes a while; later starts are quick. Press Ctrl+C to stop.
+
+<details>
+<summary>Run it without Docker (Windows)</summary>
+
+You need Node.js 22, Python 3.13 and a MongoDB database. Starting in the project folder, in PowerShell:
 
 ```powershell
 npm install
 
 cd backend
 npm install
-copy .env.example .env
 
 cd ..\GmailClassifierML
 python -m venv venv
 venv\Scripts\pip install -r requirements.txt
 ```
 
-**3. Fill in `backend/.env`**
+Then run `start-all.bat`. `stop-all.bat` stops everything.
 
-| Setting | What to put there |
-| --- | --- |
-| `MONGO_URI` | your MongoDB connection string |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the OAuth client you made |
-| `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | two different random keys; the command is in the file |
-
-**4. Start**
-
-Run `start-all.bat` and open http://localhost:5173. `stop-all.bat` stops everything.
+</details>
 
 **Opens and clicks:** counting these needs an address the internet can reach, set as `PUBLIC_URL`. Without it, campaigns still send but are not tracked. I have tested tracking locally, but not yet with emails opened in a real inbox.
 
@@ -102,6 +118,8 @@ The new model learned from private emails, so it is not in this repository. A fr
 
 ## Tests
 
+These need the setup without Docker.
+
 ```powershell
 cd backend
 npm test
@@ -114,6 +132,6 @@ The tests use a temporary database and never contact Google.
 
 ## What I would do next
 
-- Package it with Docker and put it online
+- Put it online
 - Collect more real examples of the rare categories
 - Move scans and campaigns to a job queue, so more than one server can share the work

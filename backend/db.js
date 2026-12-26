@@ -16,7 +16,7 @@ mongoose.connection.on("reconnected", () => {
 
 mongoose.connect(process.env.MONGO_URI)
 .then(() => {
-    console.log("MongoDB Atlas Connected");
+    console.log("MongoDB connected");
 })
 .catch((err) => {
     console.error("MongoDB Initial Connection Error:", err.message);

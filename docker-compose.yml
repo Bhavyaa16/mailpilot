@@ -1,0 +1,45 @@
+# Start everything:             docker compose up --build
+# With a local database too:    docker compose --profile localdb up --build
+# Ports are open to this computer only.
+name: mailpilot
+
+services:
+  frontend:
+    build: .
+    ports: ["127.0.0.1:5173:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      ML_URL: http://ml:8000
+    ports: ["127.0.0.1:5000:5000"]
+    depends_on:
+      ml:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ml:
+    build: ./GmailClassifierML
+    volumes:
+      # Mounted, not copied, so a model trained on private emails never ends up in an image.
+      - ./GmailClassifierML/models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # Optional. In backend/.env use MONGO_URI=mongodb://mongo:27017/mailpilot
+  mongo:
+    image: mongo:8
+    profiles: [localdb]
+    volumes: ["mongo-data:/data/db"]
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

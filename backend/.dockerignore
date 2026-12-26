@@ -1,0 +1,15 @@
+# Only what the server needs. Settings come from .env when it starts, never from the image.
+*
+!package.json
+!package-lock.json
+!server.js
+!app.js
+!db.js
+!config
+!controllers
+!lib
+!middleware
+!models
+!routes
+!services
+!utils
