@@ -134,6 +134,11 @@ function CampaignAnalytics() {
                 ? "Opens are an estimate: some email apps hide them, and others load them automatically. Opens in the first 20 seconds after sending are not counted."
                 : "Opens and clicks were not counted, because MailPilot had no public address when this was sent."}
         </p>
+        {analytics.tracked && (
+            <p className="mt-2 text-sm text-amber-400">
+                Don’t open this email, or click its links, in your Gmail Sent folder: it would count as the other person. Use the preview below instead.
+            </p>
+        )}
 
         {/* Chart */}
 

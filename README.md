@@ -98,7 +98,7 @@ Then run `start-all.bat`. `stop-all.bat` stops everything.
 
 </details>
 
-**Opens and clicks:** counting these needs an address the internet can reach, set as `PUBLIC_URL`. Without it, campaigns still send but are not tracked. I have tested tracking locally, but not yet with emails opened in a real inbox.
+**Opens and clicks:** counting these needs an address the internet can reach, set as `PUBLIC_URL`. Without it, campaigns still send but are not tracked. I tested it with real Gmail accounts. Clicks are the number to trust. Opens are an estimate: Gmail can load the hidden image by itself, so the first 20 seconds are not counted, and opening or clicking your own copy in the Sent folder counts as the recipient.
 
 ## The model
 
