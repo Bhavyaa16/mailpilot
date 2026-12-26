@@ -155,6 +155,21 @@ test("after a restart, unfinished campaigns can continue without duplicates", as
     expect(sent.map((m) => m.to)).toEqual(["bo@example.com"]);
 });
 
+test("analytics lists each recipient with their own status, without tracking codes", async () => {
+    const agent = await login("e@example.com");
+    const id = await create(agent);
+    const list = async () => (await agent.get(`/campaign/analytics/${id}`).expect(200)).body.recipients;
+    expect(await list()).toMatchObject([
+        { name: "<b>$& Ann</b>", email: "ann@example.com", status: "Pending" },
+        { name: "Bo", email: "bo@example.com", status: "Pending" }
+    ]);
+    await send(agent, id);
+    await Recipient.updateOne({ email: "bo@example.com" }, { status: "Opened" });
+    const after = await list();
+    expect(after.map((r) => r.status)).toEqual(["Sent", "Opened"]);
+    expect(Object.keys(after[0]).sort()).toEqual(["_id", "email", "name", "sentAt", "status"]);
+});
+
 test("campaigns sent before the move to Gmail keep their numbers", async () => {
     const agent = await login("c@example.com");
     const id = await create(agent);

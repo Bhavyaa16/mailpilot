@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import api from "../services/api";
 import EmailFrame from "../Components/EmailFrame";
 import AnalyticsChart from "../Components/Campaign/AnalyticsChart";
+import RecipientList from "../Components/Campaign/RecipientList";
 
 function CampaignAnalytics() {
 
@@ -144,6 +145,8 @@ function CampaignAnalytics() {
         <div className="mt-10">
     <AnalyticsChart analytics={analytics}/>
 </div>
+
+        <RecipientList recipients={analytics.recipients} />
 
         {/* Email Preview */}
 

@@ -105,8 +105,11 @@ const getCampaigns = async (req, res) => {
 const getCampaignAnalytics = async (req, res) => {
     const campaign = await ownCampaign(req, req.params.id);
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-    const [counts] = await withCounts([campaign]);
-    res.json({ ...counts, htmlContent: campaign.htmlContent });
+    const [[counts], recipients] = await Promise.all([
+        withCounts([campaign]),
+        Recipient.find({ campaignId: campaign._id }).sort({ _id: 1 }).select("name email status sentAt").lean()
+    ]);
+    res.json({ ...counts, htmlContent: campaign.htmlContent, recipients });
 };
 
 const deleteCampaign = async (req, res) => {
