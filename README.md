@@ -1,70 +1,119 @@
 # MailPilot
 
-Sorts your Gmail into categories with a machine learning model, shows the results on a dashboard, and sends simple email campaigns.
+My inbox was a mix of job replies, login codes, offers and newsletters, so I built an app that sorts it. MailPilot reads your Gmail, puts each email into one of eight categories with its own machine learning model, and shows the result on a dashboard. It can also send email campaigns from your own Gmail address.
+
+![Dashboard with a category chart and the email table](docs/screenshots/dashboard.png)
+
+*All names, emails and numbers in these screenshots are made up.*
+
+## What it does
+
+- **Sorts email** into updates, promotions, job, personal, social media, forum, verification codes and spam.
+- **Shows the full email** inside the app, in dark colours. Scripts never run, and outside images stay blocked until you ask for them.
+- **Learns from corrections.** Press "Wrong category?" to fix an email. The fix is kept, and can be used the next time the model is trained.
+- **Sends campaigns** to a CSV or Excel list, with each person's name filled in and a live progress bar.
+
+| Reading an email | Campaign results |
+| --- | --- |
+| ![An open email in the table](docs/screenshots/read-email.png) | ![Campaign analytics page](docs/screenshots/campaign.png) |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    UI["React app"] <--> API["Express API"]
+    API <--> DB[("MongoDB")]
+    API <--> ML["Flask service<br/>scikit-learn model"]
+    API <--> G["Gmail API"]
+```
 
 | Part | Built with | Port |
 | --- | --- | --- |
-| Frontend | React, Vite, Tailwind CSS | 5173 |
+| Frontend | React, Vite, Tailwind CSS, Recharts | 5173 |
 | Backend | Node.js, Express, MongoDB | 5000 |
 | ML service | Python, Flask, scikit-learn | 8000 |
 
-## How it works
+A few details:
 
-- **Login:** short-lived access and rotating refresh tokens in `httpOnly` cookies. Refresh tokens are stored only as hashes.
-- **Gmail:** read-only access. Google tokens are encrypted (AES-256-GCM) and never sent to the browser.
-- **Scanning:** runs in the background with live progress. It stays within Google's limit of about 300 emails a minute, and saved emails are never downloaded twice.
-- **Classifying:** a TF-IDF and logistic regression model sorts emails into eight categories, in batches. If the model changes, saved emails are re-classified without going back to Gmail.
-- **Corrections:** "Wrong category?" fixes an email for good and saves it as a training example.
-- **Campaigns:** upload CSV or Excel recipients, send through Brevo, and track opens and clicks with a webhook.
+- **Login** uses short-lived access tokens and rotating refresh tokens in `httpOnly` cookies. If an old refresh token is used again, that login is ended.
+- **Google tokens** are encrypted with AES-256-GCM and never reach the browser. Permission to send email is only asked for when you send a campaign.
+- **Scans** run in the background and stay within Google's limit, which works out at about 300 new emails a minute. Emails already saved are not downloaded again.
+- **Campaigns** send one email at a time, up to 400 a day. If the server stops halfway, nobody gets the same email twice.
 
-## Set up
+## Run it yourself
 
-You need Node.js 22, Python 3.13, a MongoDB database, a Google OAuth client with the Gmail API enabled, and a Brevo key for campaigns.
+You need Node.js 22, Python 3.13 and a MongoDB database (the free Atlas tier is enough).
 
-```bash
+**1. Set up Google**
+
+In [Google Cloud Console](https://console.cloud.google.com/), create a project and then:
+
+- enable the Gmail API
+- set up the OAuth consent screen and add your own Gmail as a test user
+- create an OAuth client of type "Web application" with the redirect URI `http://localhost:5000/auth/google/callback`
+
+**2. Install**
+
+These commands are for Windows PowerShell, starting in the project folder:
+
+```powershell
 npm install
+
 cd backend
 npm install
-cp .env.example .env    # then fill it in
-cd ../GmailClassifierML
+copy .env.example .env
+
+cd ..\GmailClassifierML
 python -m venv venv
 venv\Scripts\pip install -r requirements.txt
 ```
 
-In Google Cloud, add `http://localhost:5000/auth/google/callback` as an authorised redirect URI.
+**3. Fill in `backend/.env`**
 
-On Windows, run `start-all.bat` to start everything, then open http://localhost:5173.
+| Setting | What to put there |
+| --- | --- |
+| `MONGO_URI` | your MongoDB connection string |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the OAuth client you made |
+| `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | two different random keys; the command is in the file |
 
-For campaign tracking, set the Brevo webhook to `https://<your-ngrok-domain>/brevo-webhook?token=<BREVO_WEBHOOK_TOKEN>`.
+**4. Start**
+
+Run `start-all.bat` and open http://localhost:5173. `stop-all.bat` stops everything.
+
+**Opens and clicks:** counting these needs an address the internet can reach, set as `PUBLIC_URL`. Without it, campaigns still send but are not tracked. I have tested tracking locally, but not yet with emails opened in a real inbox.
 
 ## The model
 
-The original model did badly on a real inbox, so it was retrained:
+My first model did badly on a real inbox, so I trained a new one:
 
-1. An open LLM on Groq labelled saved emails once, with numbers, addresses and links removed first (`backend/scripts/labelEmails.js`).
-2. It also wrote made-up emails for rare categories such as job and personal (`generateExamples.js`). These are used for training only, never for scoring.
-3. `GmailClassifierML/train.py --save` compares the models and saves the new one. `backend/scripts/reclassify.js` then re-sorts saved emails.
+1. An open LLM labelled about 1,000 real emails, once. Numbers, addresses and links were removed first.
+2. It also wrote made-up examples for rare categories. These are used for training and never for scoring.
+3. A small model (TF-IDF with logistic regression) learned from those labels. It runs on the project's own server, so sorting email needs no paid API.
 
-To include your own corrections, run `node scripts/exportCorrections.js` in `backend` before `train.py`. They replace the LLM's labels.
-
-| Test | Original | Retrained |
+| Test | First model | New model |
 | --- | --- | --- |
-| Newest 198 emails, after training on older ones | 27% | 89% |
-| Emails from senders never seen in training | 24% | 59% (average of four splits, 54% to 69%) |
-| 23 hand-written emails (`probes.json`) | 9 | 19 |
+| Newest 198 emails, trained on older ones | 27% | 89% |
+| Senders the model has never seen | 24% | 59% (average of four runs, 54% to 69%) |
+| 23 emails written by hand | 9 right | 19 right |
 
-The percentages are agreement with the LLM's labels, not accuracy checked by a person. Personal, forum and spam emails were rare in the real data, so results for those are weaker.
+The percentages show how often the model agrees with the LLM's labels. A person has not checked them all, so they are not true accuracy. New senders are still the weak spot, and there were few personal, forum and spam emails to learn from.
 
-The retrained model learns words from private emails, so it is not in this repository. Without it, the service uses the original model.
+The new model learned from private emails, so it is not in this repository. A fresh copy uses the first model until you train your own with the scripts in `backend/scripts` and `GmailClassifierML/train.py`.
 
 ## Tests
 
-```bash
+```powershell
 cd backend
 npm test
 
-cd ../GmailClassifierML
+cd ..\GmailClassifierML
 venv\Scripts\python -m pytest
 ```
 
-Tests use a temporary database and never contact Google or Brevo. The first run downloads MongoDB.
+The tests use a temporary database and never contact Google.
+
+## What I would do next
+
+- Package it with Docker and put it online
+- Collect more real examples of the rare categories
+- Move scans and campaigns to a job queue, so more than one server can share the work

@@ -48,3 +48,6 @@ GmailClassifierML/models/email_classifier_v2.pkl
 
 # Real addresses for trying out campaigns: never upload
 test-recipients.csv
+
+# Personal notes
+MY_NOTES.md
