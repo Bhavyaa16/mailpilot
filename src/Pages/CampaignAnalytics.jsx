@@ -10,38 +10,31 @@ function CampaignAnalytics() {
     const { id } = useParams();
 
     const [analytics, setAnalytics] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [error, setError] = useState("");
 
     useEffect(() => {
-
-        const fetchAnalytics = async () => {
-
-            try {
-
-                const response = await api.get(
-
-                    `/campaign/analytics/${id}`
-
-                );
-
-                setAnalytics(response.data);
-
-            }
-
-            catch (error) {
-
-                console.log(error);
-
-            }
-
-        };
-
-        fetchAnalytics();
-
+        api.get(`/campaign/analytics/${id}`)
+            .then(({ data }) => setAnalytics(data))
+            .catch(() => setError("Could not load this campaign."));
     }, [id]);
+
+    // Gets the newest numbers without reloading the page.
+    const refresh = async () => {
+        setRefreshing(true);
+        setError("");
+        try {
+            setAnalytics((await api.get(`/campaign/analytics/${id}`)).data);
+        } catch {
+            setError("Could not refresh the numbers. Please try again.");
+        } finally {
+            setRefreshing(false);
+        }
+    };
 
     if (!analytics) {
 
-        return <h2 className="text-white p-10">Loading...</h2>;
+        return <h2 className="text-white p-10">{error || "Loading..."}</h2>;
 
     }
 
@@ -51,11 +44,13 @@ function CampaignAnalytics() {
 
     <div className="max-w-6xl mx-auto">
 
-        <h1 className="text-4xl font-bold mb-8">
-
-            Campaign Analytics
-
-        </h1>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-4xl font-bold">Campaign Analytics</h1>
+            <button onClick={refresh} disabled={refreshing} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
+                {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
+        </div>
+        {error && <p role="alert" className="mb-4 text-sm text-rose-400">{error}</p>}
 
         {/* Campaign Info */}
 
