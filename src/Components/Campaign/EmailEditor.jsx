@@ -44,21 +44,14 @@ function EmailEditor({
 
                 </p>
 
-                <div className="flex flex-wrap gap-3">
-
-                    <span className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200">
-
-                        {"{{name}}"}
-
-                    </span>
-
-                    <span className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200">
-
-                        {"{{email}}"}
-
-                    </span>
-
-                </div>
+                <ul className="space-y-2 text-sm text-slate-400">
+                    {[["{{name}}", "becomes each person’s name"], ["{{email}}", "becomes each person’s email address"]].map(([variable, meaning]) => (
+                        <li key={variable}>
+                            <span className="mr-2 inline-block rounded-full bg-slate-800 px-3 py-1 text-slate-200">{variable}</span>
+                            {meaning}
+                        </li>
+                    ))}
+                </ul>
 
             </div>
 

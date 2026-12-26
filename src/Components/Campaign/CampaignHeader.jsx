@@ -36,7 +36,7 @@ function CampaignHeader({
 
                     onChange={(e) => setCampaignName(e.target.value)}
 
-                    placeholder="Placement Drive"
+                    placeholder="A name for you to recognise it by"
 
                     className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500"
 
@@ -60,7 +60,7 @@ function CampaignHeader({
 
                     onChange={(e) => setSubject(e.target.value)}
 
-                    placeholder="Hiring Software Intern"
+                    placeholder="What people will see in their inbox"
 
                     className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500"
 

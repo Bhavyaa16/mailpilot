@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { uploadRecipients } from "../../services/campaignService";
 
+const PREVIEW_SIZE = 5;
+
 function RecipientUploader({
 
     recipients,
@@ -17,6 +19,8 @@ function RecipientUploader({
     const [invalidCount, setInvalidCount] = useState(0);
 
     const [loading, setLoading] = useState(false);
+
+    const [showAll, setShowAll] = useState(false);
 
     const handleUpload = async () => {
 
@@ -35,6 +39,8 @@ function RecipientUploader({
             const response = await uploadRecipients(selectedFile);
 
             setRecipients(response.validRecipients);
+
+            setShowAll(false);
 
             setValidCount(response.validCount);
 
@@ -164,27 +170,20 @@ function RecipientUploader({
 
                     </h3>
 
-                    {
+                    <ul aria-label="Recipients preview" className="max-h-80 divide-y divide-slate-800 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 text-sm">
+                        {(showAll ? recipients : recipients.slice(0, PREVIEW_SIZE)).map(({ name, email }) => (
+                            <li key={email} className="flex flex-wrap gap-x-4 px-4 py-2">
+                                <span className="w-48 font-medium text-white">{name || "–"}</span>
+                                <span className="text-slate-300">{email}</span>
+                            </li>
+                        ))}
+                    </ul>
 
-                        recipients.map((recipient,index)=>(
-
-                            <div
-
-                                key={index}
-
-                                className="mb-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-sm text-slate-300"
-
-                            >
-
-                                <p className="font-medium text-white">{recipient.name}</p>
-
-                                <p className="mt-1">{recipient.email}</p>
-
-                            </div>
-
-                        ))
-
-                    }
+                    {recipients.length > PREVIEW_SIZE && (
+                        <button onClick={() => setShowAll(!showAll)} className="mt-3 text-sm text-blue-400 hover:underline">
+                            {showAll ? "Show fewer" : `Show all ${recipients.length}`}
+                        </button>
+                    )}
 
                 </div>
 
