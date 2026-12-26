@@ -131,7 +131,7 @@ function CampaignAnalytics() {
         </div>
         <p className="mt-3 text-sm text-slate-400">
             {analytics.tracked
-                ? "Opens are an estimate: some email apps hide them, and others count them automatically."
+                ? "Opens are an estimate: some email apps hide them, and others load them automatically. Opens in the first 20 seconds after sending are not counted."
                 : "Opens and clicks were not counted, because MailPilot had no public address when this was sent."}
         </p>
 

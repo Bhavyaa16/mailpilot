@@ -96,7 +96,11 @@ test("opens and clicks are counted, and only our own links redirect", async () =
     const pixel = path(/src="(https:\/\/track[^"]+)"/.exec(html)[1]);
     const counts = async () => (await agent.get("/campaign/list")).body[0];
 
+    // Straight after sending, the image was loaded by a mail system, not a person.
     await request(app).get(pixel).expect(200).expect("Content-Type", /gif/);
+    expect(await counts()).toMatchObject({ sent: 2, opened: 0, clicked: 0 });
+    await Recipient.updateMany({}, { sentAt: new Date(Date.now() - 21 * 1000) });
+    await request(app).get(pixel).expect(200);
     expect(await counts()).toMatchObject({ sent: 2, opened: 1, clicked: 0 });
     const click = await request(app).get(link).expect(302);
     expect(click.headers.location).toBe("https://shop.example/?a=1&b=2");

@@ -5,14 +5,19 @@ const { isSigned } = require("../services/tracking");
 const router = express.Router();
 const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
+// Mail systems can load the image by themselves right after sending, before anyone
+// reads the email, so opens this early are not counted.
+const AUTOMATIC_OPEN_MS = 20 * 1000;
+
 // A status only moves forward: an open after a click changes nothing.
-const record = (token, status, from) => Recipient
-    .updateOne({ token, status: { $in: from } }, { status })
+const record = (token, status, from, extra = {}) => Recipient
+    .updateOne({ token, status: { $in: from }, ...extra }, { status })
     .catch((error) => console.error("Tracking failed:", error.message));
 
 // Opened by people who have no MailPilot login.
 router.get("/t/o/:token.gif", async (req, res) => {
-    await record(req.params.token, "Opened", ["Sending", "Sent"]);
+    await record(req.params.token, "Opened", ["Sending", "Sent"],
+        { sentAt: { $lte: new Date(Date.now() - AUTOMATIC_OPEN_MS) } });
     res.set({ "Content-Type": "image/gif", "Cache-Control": "no-store" }).send(PIXEL);
 });
 
