@@ -44,6 +44,50 @@ A few details:
 - **Scans** run in the background and stay within Google's limit, which works out at about 300 new emails a minute. The dashboard shows only the latest scan, and emails already saved are not downloaded again.
 - **Campaigns** send one email at a time, up to 400 a day. If the server stops halfway, nobody gets the same email twice.
 
+## Tools used
+
+**Website**
+
+| Tool | What it does here |
+| --- | --- |
+| React | Builds the pages |
+| React Router | Moves between pages |
+| Tailwind CSS | Styles the pages |
+| Recharts | Draws the category charts |
+| Axios | Lets the website talk to the backend |
+| Vite | Runs and builds the website |
+
+**Backend**
+
+| Tool | What it does here |
+| --- | --- |
+| Node.js, Express | Handle every request |
+| MongoDB, Mongoose | Store users, saved emails and campaigns |
+| Gmail API | Reads emails and sends campaigns |
+| Passport, Google OAuth 2.0 | "Continue With Google" |
+| JWT in `httpOnly` cookies | Keeps users signed in |
+| bcrypt | Hashes passwords before they are saved |
+| AES-256-GCM | Encrypts the Google tokens |
+| express-rate-limit | Limits repeated requests |
+| Multer, csv-parser, SheetJS | Read the uploaded CSV and Excel lists |
+| Nodemailer | Puts each campaign email together; Gmail sends it |
+
+**Machine learning**
+
+| Tool | What it does here |
+| --- | --- |
+| Flask | Runs the model as a small service of its own |
+| scikit-learn | TF-IDF turns words into numbers, and logistic regression picks the category |
+| An open LLM on Groq | Labelled the training emails once; not used when the app runs |
+
+**Running and testing**
+
+| Tool | What it does here |
+| --- | --- |
+| Docker Compose | Starts all three parts with one command |
+| nginx, gunicorn | Serve the website and the model inside Docker |
+| Jest, Supertest, pytest | Test the backend and the model |
+
 ## Run it yourself
 
 The easy way needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/). You use your own Google project and your own keys, so you don't need anything from me.
