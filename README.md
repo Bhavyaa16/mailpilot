@@ -2,9 +2,11 @@
 
 My inbox was a mix of job replies, login codes, offers and newsletters, so I built an app that sorts it. MailPilot reads your Gmail, puts each email into one of eight categories with its own machine learning model, and shows the result on a dashboard. It can also send email campaigns from your own Gmail address.
 
+[![Watch the demo video](docs/screenshots/demo.png)](docs/mailpilot-demo.mp4)
+
 ![Dashboard with a category chart and the email table](docs/screenshots/dashboard.png)
 
-*All names, emails and numbers in these screenshots are made up.*
+*All names, emails and numbers in the video and screenshots are made up.*
 
 > **For test users only.** This is a personal project, and Google has to verify an app before the public can use it to read Gmail. Until then, only Gmail accounts I have added as test users can sign in with Google. You can still run your own copy with the steps below.
 
