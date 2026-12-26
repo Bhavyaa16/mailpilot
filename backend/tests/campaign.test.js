@@ -109,6 +109,34 @@ test("opens and clicks are counted, and only our own links redirect", async () =
     await request(app).get(link).expect(302);
 });
 
+test("addresses pasted as plain text are tracked too, and nothing else changes", async () => {
+    const { addTracking } = require("../services/tracking");
+    const links = (html) => [...addTracking(html, "tok").matchAll(/<a href="([^"]+)">(.*?)<\/a>/g)]
+        .map(([, href, text]) => [new URL(href.replace(/&amp;/g, "&")).searchParams.get("u"), text]);
+    expect(links("Watch https://youtu.be/a?v=1&amp;t=2. (or www.shop.example)")).toEqual([
+        ["https://youtu.be/a?v=1&t=2", "https://youtu.be/a?v=1&amp;t=2"],
+        ["https://www.shop.example", "www.shop.example"]
+    ]);
+    expect(links("https://en.example/A_(b)<br>https://x.example/?q=1&t=2&nbsp;hi")).toEqual([
+        ["https://en.example/A_(b)", "https://en.example/A_(b)"], ["https://x.example/?q=1&t=2", "https://x.example/?q=1&t=2"]
+    ]);
+    // An existing link is tracked once, even when its words are an address.
+    expect(links('<a href="https://a.example">https://a.example</a>')).toEqual([["https://a.example", "https://a.example"]]);
+    for (const html of [
+        '<img alt="a > https://a.example" src="https://a.example/x.png">',
+        "<style>body{background:url(https://a.example/x.png)}</style>", "<title>https://a.example</title>",
+        "<!-- https://a.example -->", "3 < 4, me@www.example and http:// alone"
+    ]) expect(addTracking(html, "tok").startsWith(html)).toBe(true);
+
+    // The whole way: paste an address, send, click, count.
+    const agent = await login("w@example.com");
+    const id = await create(agent, { htmlContent: "Hi {{name}} https://youtu.be/abc" });
+    await send(agent, id);
+    const link = /href="https:\/\/track\.example([^"]+)"/.exec(sent[0].html)[1].replace(/&amp;/g, "&");
+    expect((await request(app).get(link).expect(302)).headers.location).toBe("https://youtu.be/abc");
+    expect((await agent.get(`/campaign/analytics/${id}`)).body).toMatchObject({ sent: 2, clicked: 1 });
+});
+
 test("the public address only serves tracking, never login or emails", async () => {
     const visit = (path, host) => request(app).get(path).set("Host", host);
     await visit("/t/o/none.gif", "track.example").expect(200);
