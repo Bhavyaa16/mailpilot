@@ -5,7 +5,7 @@ const EmailStats = require("../models/EmailStats");
 const CATEGORIES = require("../lib/categories");
 const gmailClient = require("../services/gmailClient");
 const { startScan, getScan } = require("../services/scanService");
-const refreshStats = require("../services/statsService");
+const { refreshStats, latestScan } = require("../services/statsService");
 
 const router = express.Router();
 const MAX_SCAN = 1000;
@@ -15,7 +15,7 @@ const publicScan = ({ status, total, done, fetched, seconds, code, message }) =>
     ({ status, total, done, fetched, seconds, code, message });
 
 router.get("/stats", requireAuth, async (req, res) => {
-    res.json(await EmailStats.findOne({ email: req.user.email }));
+    res.json(await EmailStats.findOne({ email: req.user.email }).select("-gmailIds"));
 });
 
 // Starts in the background; the dashboard polls GET /emails/scan for progress.
@@ -33,7 +33,7 @@ router.get("/emails/scan", requireAuth, (req, res) => {
 
 router.get("/emails", requireAuth, async (req, res) => {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const filter = { userId: req.user._id };
+    const filter = await latestScan(req.user);
     // One or more categories, separated by commas. Left out means all of them.
     if (typeof req.query.category === "string") {
         filter.category = { $in: req.query.category.split(",") };

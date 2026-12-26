@@ -15,6 +15,12 @@ const EmailStatsSchema =
             default: 0
         },
 
+        // The emails of the latest scan: the only ones the dashboard shows.
+        gmailIds: {
+            type: [String],
+            default: undefined
+        },
+
         updatedAt: {
             type: Date,
             default: Date.now

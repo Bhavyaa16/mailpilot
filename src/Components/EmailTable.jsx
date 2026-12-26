@@ -6,7 +6,7 @@ import EmailBody from "./EmailBody";
 const PAGE_SIZE = 10;
 const label = (name) => name.replace("_", " ");
 
-function EmailTable({ colors, reloadKey, onCorrected }) {
+function EmailTable({ colors, onCorrected }) {
     const names = Object.keys(colors);
     const [picked, setPicked] = useState(names);
     const [page, setPage] = useState(1);
@@ -28,7 +28,7 @@ function EmailTable({ colors, reloadKey, onCorrected }) {
             })
             .catch(() => { if (current) setError("Could not load your emails."); });
         return () => { current = false; };
-    }, [category, page, reloadKey]);
+    }, [category, page]);
 
     const goTo = (n) => {
         setPage(n);

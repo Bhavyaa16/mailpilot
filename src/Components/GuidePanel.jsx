@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 const STEPS = [
     ["🔗", "Connect", "Sign in with Google.",
         ["MailPilot reads your emails to sort them. It can't change or delete them.", "It can only send email if you allow it, for campaigns."]],
-    ["📥", "Scan", "Pick how many emails, then press Scan.",
+    ["📥", "Scan", "Pick how many of your newest emails to see, then press Scan.",
         ["Gmail allows about 300 new emails a minute.", "Emails you already scanned are not downloaded again."], ["/dashboard", "scan"]],
     ["📊", "Explore", "See what fills your inbox.",
         ["Click Category to filter the list.", "Press Read to open the whole email."], ["/dashboard", "charts"]],

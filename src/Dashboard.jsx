@@ -22,6 +22,7 @@ function Dashboard() {
     const [stats, setStats] = useState(null);
     const [scan, setScan] = useState({ status: "idle" });
     const [loaded, setLoaded] = useState(false);
+    const [scansDone, setScansDone] = useState(0);
 
     const scanning = scan.status === "running";
 
@@ -43,7 +44,10 @@ function Dashboard() {
         const timer = setInterval(async () => {
             try {
                 const { data } = await api.get("/emails/scan");
-                if (data.status === "done") setStats((await api.get("/stats")).data);
+                if (data.status === "done") {
+                    setStats((await api.get("/stats")).data);
+                    setScansDone((n) => n + 1);
+                }
                 setScan(data);
             } catch (error) {
                 console.error(error);
@@ -132,9 +136,10 @@ function Dashboard() {
                     {stats?.categories && <CategoryCharts colors={CATEGORY_COLORS} counts={stats.categories} />}
                 </section>
 
+                {/* The new key starts the table again on page 1 after each scan. */}
                 <EmailTable
+                    key={scansDone}
                     colors={CATEGORY_COLORS}
-                    reloadKey={`${scan.status}-${scan.done}`}
                     onCorrected={reloadStats}
                 />
             </div>

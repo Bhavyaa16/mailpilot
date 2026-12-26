@@ -39,7 +39,7 @@ A few details:
 
 - **Login** uses short-lived access tokens and rotating refresh tokens in `httpOnly` cookies. If an old refresh token is used again, that login is ended.
 - **Google tokens** are encrypted with AES-256-GCM and never reach the browser. Permission to send email is only asked for when you send a campaign.
-- **Scans** run in the background and stay within Google's limit, which works out at about 300 new emails a minute. Emails already saved are not downloaded again.
+- **Scans** run in the background and stay within Google's limit, which works out at about 300 new emails a minute. The dashboard shows only the latest scan, and emails already saved are not downloaded again.
 - **Campaigns** send one email at a time, up to 400 a day. If the server stops halfway, nobody gets the same email twice.
 
 ## Run it yourself

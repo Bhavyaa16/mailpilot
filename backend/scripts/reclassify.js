@@ -5,7 +5,7 @@ const mongoose = require("mongoose");
 const Email = require("../models/Email");
 const User = require("../models/User");
 const classifier = require("../services/classifier");
-const refreshStats = require("../services/statsService");
+const { refreshStats } = require("../services/statsService");
 
 async function main() {
     await mongoose.connect(process.env.MONGO_URI);

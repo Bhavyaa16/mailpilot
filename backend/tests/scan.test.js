@@ -50,6 +50,36 @@ test("a repeat scan only fetches new emails", async () => {
     });
 });
 
+test("the dashboard shows only the latest scan, and a failed scan changes nothing", async () => {
+    const user = await login();
+    const shown = async () => ({
+        list: (await user.agent.get("/emails")).body, stats: (await user.agent.get("/stats")).body
+    });
+    await scan(user, 100);
+    inbox.unshift("new1");
+    expect(await scan(user, 10)).toMatchObject({ status: "done", total: 10, fetched: 1 });
+    let now = await shown();
+    expect(now.list).toMatchObject({ total: 10, pages: 1 });
+    expect(now.list.emails.map((e) => e.subject).sort())
+        .toEqual(inbox.slice(0, 10).map((id) => `Subject ${id}`).sort());
+    expect(now.stats).toMatchObject({ emailsAnalysed: 10, categories: { updates: 10 } });
+    expect(now.stats).not.toHaveProperty("gmailIds");
+    expect(await Email.countDocuments()).toBe(101);
+
+    // A correction keeps the count at ten.
+    await user.agent.patch(`/emails/${now.list.emails[0]._id}/category`).send({ category: "job" }).expect(200);
+    expect((await shown()).stats).toMatchObject({ emailsAnalysed: 10, categories: { updates: 9, job: 1 } });
+
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    gmail.listMessageIds.mockRejectedValueOnce(new Error("offline"));
+    expect(await scan(user, 50)).toMatchObject({ status: "failed" });
+    expect((await shown()).list.total).toBe(10);
+
+    // Going back to 100 downloads nothing again.
+    expect(await scan(user, 100)).toMatchObject({ fetched: 0 });
+    expect((await shown()).list.total).toBe(100);
+});
+
 test("a new model re-classifies saved emails without calling Gmail again", async () => {
     const user = await login();
     await scan(user, 60);
