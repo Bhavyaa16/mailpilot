@@ -1,4 +1,4 @@
-# MailPilot
+# MailPilot: Gmail Classifier and Gmail Campaigns
 
 My inbox was a mix of job replies, login codes, offers and newsletters, so I built an app that sorts it. MailPilot reads your Gmail, puts each email into one of eight categories with its own machine learning model, and shows the result on a dashboard. It can also send email campaigns from your own Gmail address.
 
