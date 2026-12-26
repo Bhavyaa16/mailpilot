@@ -65,6 +65,9 @@ function Signup(){
                 >
                     Continue With Google
                 </button>
+                <p className="mt-2 text-xs text-slate-400">
+                    Google sign-in is open to invited test users only.
+                </p>
 
                 <div className="mt-6 space-y-4">
                     <div>

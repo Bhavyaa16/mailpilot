@@ -6,6 +6,8 @@ My inbox was a mix of job replies, login codes, offers and newsletters, so I bui
 
 *All names, emails and numbers in these screenshots are made up.*
 
+> **For test users only.** This is a personal project, and Google has to verify an app before the public can use it to read Gmail. Until then, only Gmail accounts I have added as test users can sign in with Google. You can still run your own copy with the steps below.
+
 ## What it does
 
 - **Sorts email** into updates, promotions, job, personal, social media, forum, verification codes and spam.
